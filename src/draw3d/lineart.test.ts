@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LabelVolume } from '../data/volume'
 import { finishMesh, structureMesh } from '../geom/surface'
 import { camera } from './engine'
-import { chainLinks, computeLineArt, lengthFlat, sliceMesh, smoothFlat, trimHooks } from './lineart'
+import { chainLinks, chopVisible, computeLineArt, lengthFlat, sliceMesh, smoothFlat, trimHooks, type CoverIndex } from './lineart'
 
 const adjOf = (links: [number, number][]) => {
   const adj = new Map<number, number[]>()
@@ -60,5 +60,29 @@ describe('line art', () => {
     expect([sm[0], sm[1], sm[sm.length - 2], sm[sm.length - 1]]).toEqual([zig[0], zig[1], zig[zig.length - 2], zig[zig.length - 1]])
     const mid = sm.slice(8, 34).filter((_, i) => i % 2 === 1)
     expect(Math.max(...mid.map(Math.abs))).toBeLessThan(0.3)
+  })
+  it('trims a hook at the far end too', () => {
+    const run: number[] = []
+    for (let x = 0; x <= 20; x++) run.push(x, 0)
+    run.push(19, 1.5)
+    const t = trimHooks(run, 4, 0.2)
+    expect(t[t.length - 2]).toBe(20); expect(t[t.length - 1]).toBe(0)
+  })
+  it('bridges one hidden sample, breaks at a wider cover, and drops runs shorter than the minimum', () => {
+    // A cover in front of the line (z = 10) over x from a to b, as two triangles in one cell.
+    const cover = (spans: [number, number][]): CoverIndex => {
+      const T: number[] = []
+      for (const [a, b] of spans) T.push(a, -5, 10, b, -5, 10, b, 5, 10, a, -5, 10, b, 5, 10, a, 5, 10)
+      return { T: Float32Array.from(T), G: 1, x0: -10, y0: -10, cw: 200, ch: 200, cells: [Array.from({ length: T.length / 9 }, (_, i) => i)] }
+    }
+    const line: [number, number, number][] = [[0, 0, 0], [100, 0, 0]]
+    const runs = (ix: CoverIndex, minLen = 0) => { const out: number[][] = []; chopVisible(line, ix, 1, 0.5, 0.01, out, { tests: 0 }, minLen); return out }
+    // One sample (x = 50) hidden: the line stays whole.
+    expect(runs(cover([[49.5, 50.5]]))).toHaveLength(1)
+    // Twenty samples hidden: two runs.
+    expect(runs(cover([[40, 60]]))).toHaveLength(2)
+    // Covers at 20–30 and 34–60 leave a visible stub of about 3 units between them: dropped at a minimum of 5.
+    expect(runs(cover([[20, 30], [34, 60]]))).toHaveLength(3)
+    expect(runs(cover([[20, 30], [34, 60]]), 5)).toHaveLength(2)
   })
 })

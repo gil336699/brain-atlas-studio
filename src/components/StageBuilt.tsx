@@ -4,6 +4,7 @@
 // drawing, with the drawing's text alternative for screen readers.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DatasetId } from '../data/licenses'
+import { builtBottom } from '../draw/chart'
 import { canvasMeasure } from '../draw/section'
 import type { Built3D } from '../views3d/build'
 import { paintBuilt } from '../views3d/paint'
@@ -35,6 +36,8 @@ export function StageBuilt(p: Props) {
   const [headH, setHeadH] = useState(40)
   const [facts, setFacts] = useState<string[]>([])
   const [alt, setAlt] = useState<string[]>([])
+  // Extra height a drawing asked for at this width, when its content ran past the bottom (phones).
+  const [grow, setGrow] = useState<{ w: number; h: number; times: number }>({ w: 0, h: 0, times: 0 })
 
   useEffect(() => {
     const el = wrap.current!
@@ -62,8 +65,17 @@ export function StageBuilt(p: Props) {
     // Each drawing mounts its own stage (the app keys it by drawing), so facts
     // from an earlier drawing never linger while this one's data loads.
     if (!build) return
-    const b = build(size.w, Math.max(120, size.h - top), canvasMeasure(ctx))
+    const Hd = Math.max(120, size.h - top)
+    const b = build(size.w, Hd, canvasMeasure(ctx))
     ctx.save(); ctx.translate(0, top); paintBuilt(ctx, b); ctx.restore()
+    // Content below the frame (long notes on a phone) makes the stage taller, a few times at most per width.
+    const over = builtBottom(b) - Hd
+    // For QA: how far the content runs past the bottom and the right edge (text widths estimated).
+    c.dataset.overBottom = String(Math.round(over))
+    const right = b.texts.map(t => { const w = t.text.length * t.size * 0.53; return { t, over: (t.align === 'center' ? t.x + w / 2 : t.align === 'right' ? t.x : t.x + w) - size.w } }).sort((p, q) => q.over - p.over)[0]
+    c.dataset.overRight = String(Math.round(Math.max(0, right?.over ?? 0)))
+    c.dataset.overText = right && right.over > 2 ? right.t.text.slice(0, 70) : ''
+    if (over > 2) setGrow(g => (g.w === size.w && g.times >= 3 ? g : { w: size.w, h: size.h + over + 16, times: g.w === size.w ? g.times + 1 : 1 }))
     // Facts measured from the drawing (such as a height ratio) go in the heading.
     setFacts(f => (same(f, b.facts) ? f : b.facts))
     const nextAlt = b.alt ?? []
@@ -72,8 +84,9 @@ export function StageBuilt(p: Props) {
 
   const L = p.load
   const stacked = size.w < (p.stackBelow ?? 620)
+  const minH = Math.max(stacked && p.tall ? Math.round(size.w * p.tall + 200) : 0, grow.w === size.w ? Math.ceil(grow.h) : 0)
   return (
-    <main className="stage" ref={wrap} style={stacked && p.tall ? { minHeight: Math.round(size.w * p.tall + 200) } : undefined}>
+    <main className="stage" ref={wrap} style={minH ? { minHeight: minH } : undefined}>
       <canvas ref={canvas} role="img" aria-label={`${p.title}. ${p.subtitle}. ${facts.join(' ')}`} />
       {alt.length > 0 && <ul className="visually-hidden" aria-label="What the drawing shows">{alt.map(t => <li key={t}>{t}</li>)}</ul>}
       <div className="pane-ui" style={{ left: 12, top: 0, right: 12, height: '100%' }}>

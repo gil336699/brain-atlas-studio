@@ -40,3 +40,15 @@ export function noteLines(b: Built3D, text: string, x: number, y: number, chars:
   for (const l of wrap(text, chars)) { b.texts.push({ text: l, x, y, size, color }); y += lineH }
   return y
 }
+
+/** The lowest point anything in a drawing reaches, px: text baselines plus a descent, strokes, dots, shapes, scale bars and labels. */
+export function builtBottom(b: Built3D): number {
+  let y = 0
+  for (const t of b.texts) y = Math.max(y, t.y + t.size * 0.45)
+  for (const s of b.strokes) for (const pl of s.pts) for (let k = 1; k < pl.length; k += 2) y = Math.max(y, pl[k]!)
+  for (const d of b.dots ?? []) y = Math.max(y, d.y + d.r)
+  for (const s of b.shapes ?? []) for (let k = 1; k < s.pts.length; k += 2) y = Math.max(y, s.pts[k]!)
+  for (const s of b.scales) y = Math.max(y, s.y + 22)
+  for (const l of b.labels) y = Math.max(y, l.ly + l.lines.length * l.lineH)
+  return y
+}

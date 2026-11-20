@@ -58,4 +58,10 @@ describe('four species at one scale', () => {
     const mouse = b.texts.find(t => t.text === 'Mouse')!, human = b.texts.find(t => t.text === 'Plane of human')!
     expect(mouse.x - human.x).toBeGreaterThanOrEqual(human.text.length * 5.9)
   })
+  it('stacks the sections one under another on a narrow frame', () => {
+    const b = buildFourSpecies({ human: sec('human', 20), mouse: sec('mouse', 2) }, 500, 1200)
+    const top = (sp: string) => b.strokes.find(s => s.layer === `${sp}-section-lines`)!.pts[0]!
+    expect(top('human')[0]).toBeCloseTo(top('mouse')[0]!, 6)
+    expect(top('mouse')[1]!).toBeGreaterThan(Math.max(...top('human').filter((_, i) => i % 2 === 1)))
+  })
 })

@@ -32,4 +32,10 @@ describe('gene lens', () => {
     expect(b.texts.map(t => t.text).join(' ')).toMatch(/Counting single transcripts would give DRD1 50 %, DRD2 60 %/)
     expect(b.scales).toHaveLength(1)
   })
+  it('draws higher levels as larger dots', () => {
+    const b = buildGeneLens(plane(), ['DRD1'], 'Macaque', 1200, 600)
+    const dots = b.dots!.filter(d => d.layer === 'DRD1-detected')
+    // DRD1 rises with the cell index: the first cells are in the lowest third, the last in the highest.
+    expect(dots[0]!.r).toBeLessThan(dots[dots.length - 1]!.r)
+  })
 })

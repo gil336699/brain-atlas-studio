@@ -125,6 +125,15 @@ export default function App() {
   const [primateErr, setPrimateErr] = useState<Record<OtherPrimate, string | null>>({ human: null, macaque: null, marmoset: null })
   const [primateTry, setPrimateTry] = useState(0)
   const primatesHave = useRef<Record<OtherPrimate, boolean>>({ human: false, macaque: false, marmoset: false })
+  // One load per species at a time: opening another drawing never cancels a download still wanted.
+  const primateJobs = useRef<Record<OtherPrimate, { cancel: () => void } | null>>({ human: null, macaque: null, marmoset: null })
+  // Picking a drawing (or Try again) starts its species afresh, so an old error does not linger over a new load.
+  const wantPrimatesFor = useCallback((id: DrawingId) => {
+    const sps = primatesFor(id)
+    if (!sps.length) return
+    setPrimateErr(o => (sps.some(sp => o[sp]) ? { ...o, ...Object.fromEntries(sps.map(sp => [sp, null])) } : o))
+    setWantPrimates(w => (sps.every(sp => w[sp]) ? w : { ...w, ...Object.fromEntries(sps.map(sp => [sp, true])) }))
+  }, [])
 
   useEffect(() => {
     fetch('./data-index.json').then(r => { if (!r.ok) throw new Error(`The data index could not be read (${r.status}).`); return r.json() })
@@ -144,23 +153,23 @@ export default function App() {
     setDrawing(id)
     if (needs3d(id)) setWant3d(true)
     if (needsNeurons(id)) setWantNeurons(true)
-    if (primatesFor(id).length) setWantPrimates(w => primatesFor(id).every(sp => w[sp]) ? w : { ...w, ...Object.fromEntries(primatesFor(id).map(sp => [sp, true])) })
+    wantPrimatesFor(id)
     if (needsDisease(id) || needsCross(id) || needsTime(id)) setWant(w => ({ disease: w.disease || needsDisease(id), cross: w.cross || needsCross(id), time: w.time || needsTime(id) }))
     if (location.hash !== `#${id}`) history.pushState(null, '', `#${id}`)
-  }, [])
+  }, [wantPrimatesFor])
   useEffect(() => {
     const onHash = () => {
       const id = fromHash()
       setDrawing(id)
       if (needs3d(id)) setWant3d(true)
       if (needsNeurons(id)) setWantNeurons(true)
-      if (primatesFor(id).length) setWantPrimates(w => primatesFor(id).every(sp => w[sp]) ? w : { ...w, ...Object.fromEntries(primatesFor(id).map(sp => [sp, true])) })
+      wantPrimatesFor(id)
       if (needsDisease(id) || needsCross(id) || needsTime(id)) setWant(w => ({ disease: w.disease || needsDisease(id), cross: w.cross || needsCross(id), time: w.time || needsTime(id) }))
     }
     window.addEventListener('popstate', onHash)
     window.addEventListener('hashchange', onHash)
     return () => { window.removeEventListener('popstate', onHash); window.removeEventListener('hashchange', onHash) }
-  }, [])
+  }, [wantPrimatesFor])
 
   // Load a section whenever its choice changes; cancel the one in flight.
   const mouseLabel = index?.mouse.sections[mouseAt]?.label
@@ -218,18 +227,20 @@ export default function App() {
   }, [want.time, time, timeTry])
   useEffect(() => {
     if (!index) return
-    const jobs = (['human', 'macaque', 'marmoset'] as const).flatMap(sp => {
-      if (!wantPrimates[sp] || primatesHave.current[sp]) return []
+    for (const sp of ['human', 'macaque', 'marmoset'] as const) {
+      if (!wantPrimates[sp] || primatesHave.current[sp] || primateJobs.current[sp]) continue
       const label = sp === 'human' ? index.human.lineupPlane ?? index.human.defaultPlane : index[sp]?.defaultPlane
-      if (!label) return []
+      if (!label) continue
       // Macaque and marmoset planes come with their gene rows (a few MB), for the gene lens.
       const job = client.load(sp, label, index, p => setPrimateProg(o => ({ ...o, [sp]: p })), { genes: sp !== 'human' && !!index[sp]?.genes })
-      job.promise.then(d => { primatesHave.current[sp] = true; setBytes(x => x + d.bytes); setPrimates(o => ({ ...o, [sp]: d })) })
+      primateJobs.current[sp] = job
+      job.promise.then(d => { primatesHave.current[sp] = true; setBytes(x => x + d.bytes); setPrimates(o => ({ ...o, [sp]: d })); setPrimateErr(o => (o[sp] ? { ...o, [sp]: null } : o)) })
         .catch((err: Error) => setPrimateErr(o => ({ ...o, [sp]: err.message })))
-      return [job]
-    })
-    return () => jobs.forEach(j => j.cancel())
+        .finally(() => { if (primateJobs.current[sp] === job) primateJobs.current[sp] = null })
+    }
   }, [client, index, wantPrimates, primateTry])
+  // Leaving the app cancels whatever is still downloading.
+  useEffect(() => () => { for (const j of Object.values(primateJobs.current)) j?.cancel() }, [])
 
   const paneLoad = (species: Species, wanted: string | undefined, shown: SectionData | null, total: number): PaneLoad => {
     const e = errs[species]
@@ -352,12 +363,17 @@ export default function App() {
   const buildV18 = useMemo(() => (disease ? (W: number, H: number) => buildAlzheimers(disease, W, H) : null), [disease])
   const buildV21 = useMemo(() => (mouse || primates.human || primates.macaque || primates.marmoset ? (W: number, H: number) => buildFourSpecies({ mouse, ...primates }, W, H) : null), [mouse, primates])
   const NAME = { human: 'Human', macaque: 'Macaque', marmoset: 'Marmoset' } as const
-  const primateLoad = (['human', 'macaque', 'marmoset'] as const).map((sp): PaneLoad => index && sp !== 'human' && !index[sp]?.defaultPlane ? { ...IDLE, status: 'error', message: `The data index has no ${sp} planes yet.` } : primateErr[sp] ? { ...IDLE, status: 'error', message: `${NAME[sp]} plane: ${primateErr[sp]}` }
+  const primateLoad = (['human', 'macaque', 'marmoset'] as const).map((sp): PaneLoad => primates[sp] ? { ...IDLE, status: 'ready' } : index && sp !== 'human' && !index[sp]?.defaultPlane ? { ...IDLE, status: 'error', message: `The data index has no ${sp} planes yet.` } : primateErr[sp] ? { ...IDLE, status: 'error', message: `${NAME[sp]} plane: ${primateErr[sp]}` }
     : primates[sp] ? { ...IDLE, status: 'ready' } : { status: 'loading', loaded: primateProg[sp]?.loaded ?? 0, total: primateProg[sp]?.total ?? 0, stage: `${NAME[sp]}: ${primateProg[sp]?.stage ?? 'Downloading cells'}` })
-  const geneLoad: PaneLoad = primateLoad[1]!.status === 'error' ? primateLoad[1]! : primates.macaque ? { ...IDLE, status: 'ready' } : primateLoad[1]!
+  // A macaque plane read without its gene rows (an index rebuilt without them) is an error, not a blank pane.
+  const geneLoad: PaneLoad = primates.macaque && !primates.macaque.genes ? { ...IDLE, status: 'error', message: 'This macaque plane came without its gene rows: the data index needs its gene ranges (npm run index).' } : primateLoad[1]!
   const buildV22 = useMemo(() => (primates.macaque?.genes ? (W: number, H: number) => buildGeneLens(primates.macaque!, ['DRD1', 'DRD2'], 'Macaque', W, H) : null), [primates.macaque])
   const lineupLoad: PaneLoad = primateLoad.find(l => l.status === 'error') ?? (mouseLoad.status === 'error' ? { ...mouseLoad, message: `Mouse section: ${mouseLoad.message}` } : primateLoad.find(l => l.status === 'loading') ?? mouseLoad)
-  const retryLineup = () => { setPrimateErr({ human: null, macaque: null, marmoset: null }); setPrimateTry(t => t + 1); setErrs(o => ({ ...o, mouse: null })); setRetry(r => ({ ...r, mouse: r.mouse + 1 })) }
+  // Try again restarts only what failed: a species whose plane errored, and the mouse section if it did.
+  const retryLineup = () => {
+    setPrimateErr({ human: null, macaque: null, marmoset: null }); setPrimateTry(t => t + 1)
+    if (errs.mouse) { setErrs(o => ({ ...o, mouse: null })); setRetry(r => ({ ...r, mouse: r.mouse + 1 })) }
+  }
   const buildV19 = useMemo(() => (time ? (W: number, H: number) => buildAging(time, W, H) : null), [time])
   const buildV20 = useMemo(() => (time ? (W: number, H: number) => buildDevelopment(time, W, H) : null), [time])
   const timeLoad: PaneLoad = timeErr ? { ...IDLE, status: 'error', message: timeErr } : time ? { ...IDLE, status: 'ready' } : { status: 'loading', loaded: 0, total: 0, stage: 'Reading the counts over time' }
@@ -377,7 +393,8 @@ export default function App() {
     if (drawing === 'V-18') return disease ? { build: (W, H) => buildAlzheimers(disease, W, H), scaleKind: 'diagram', method: `Nuclei per donor and type from the SEA-AD caudate taxonomy, counted by scripts/build-disease.mjs (built ${disease.built}); shares within neurons or within the other cells.` } : null
     if (drawing === 'V-15') return cross ? { build: (W, H) => buildMatching(cross, W, H), scaleKind: 'diagram', method: 'Cells per group and species from the basal ganglia cross-species taxonomy, read live; dot area is the share of a species’ sampled cells.' } : null
     if (drawing === 'V-22') return primates.macaque?.genes ? { build: (W, H, sc) => buildGeneLens(primates.macaque!, ['DRD1', 'DRD2'], 'Macaque', W, H, { scale: sc }), scaleKind: 'mag', method: 'Cells with about five or more transcripts of each gene (a value above 2 in the dataset’s example-gene table, MERSCOPE); each set thinned evenly.' } : null
-    if (drawing === 'V-21') return mouse || primates.human || primates.macaque || primates.marmoset ? { build: (W, H, sc) => buildFourSpecies({ mouse, ...primates }, W, H, { scale: sc }), scaleKind: 'mag', method: 'Each species’ plane or section at one magnification; cells thinned evenly within each section.' } : null
+    // The line-up exports only once all four sections are in, never as a partial sheet.
+    if (drawing === 'V-21') return mouse && primates.human && primates.macaque && primates.marmoset ? { build: (W, H, sc) => buildFourSpecies({ mouse, ...primates }, W, H, { scale: sc }), scaleKind: 'mag', method: 'Each species’ plane or section at one magnification; cells thinned evenly within each section.' } : null
     if (drawing === 'V-19') return time ? { build: (W, H) => buildAging(time, W, H), scaleKind: 'diagram', method: `Cells per sample from the aging mouse dataset, counted by scripts/build-time.mjs (built ${time.built}): neuron types within neurons of neuron-sorted libraries, the others within non-neuronal cells of unsorted libraries; ventral and dorsal samples apart.` } : null
     if (drawing === 'V-20') return time ? { build: (W, H) => buildDevelopment(time, W, H), scaleKind: 'diagram', method: `Cells per mouse from unsorted libraries of the developing visual cortex dataset (whole brain, then cerebrum and brainstem, then visual cortex), counted by scripts/build-time.mjs (built ${time.built}). Gao Y, et al. Nature 647, 127–142 (2025).` } : null
     return null
@@ -451,13 +468,13 @@ export default function App() {
             : drawing === 'V-10' ? <StageBuilt key="V-10" title="Scale ladder" subtitle="From the whole mouse brain to one neuron, in four steps; each step is magnified by the factor on its arrow" datasets={d.datasets} onCredits={() => setDialog('credits')} load={ladderLoad} loadingWhat="the ladder" onRetry={retryLadder} build={buildV10} tall={4.8} stackBelow={760} />
             : drawing === 'V-11' ? <StageBuilt key="V-11" title="The basal ganglia loop" subtitle="Direct, indirect and hyperdirect paths, as the classic rate model draws them" datasets={d.datasets} onCredits={() => setDialog('credits')} load={IDLE} loadingWhat="the diagram" onRetry={() => {}} build={buildV11} tall={1.1} />
             : drawing === 'V-13' ? <StageBuilt key="V-13" title="Cell mix by species" subtitle="The cell types of the striatum in the current human plane and mouse section" datasets={d.datasets} onCredits={() => setDialog('credits')} load={sectionsLoad} loadingWhat="the sections" onRetry={retrySections} build={buildV13} tall={3} stackBelow={680} />
-            : drawing === 'V-12' ? <StageBuilt key="V-12" title="Parkinson’s lens" subtitle="The basal ganglia loop as the classic model predicts it in Parkinson’s, beside real substantia nigra samples" datasets={d.datasets} onCredits={() => setDialog('credits')} load={diseaseLoad} loadingWhat="the disease counts" onRetry={() => { setDiseaseErr(null); setDiseaseTry(t => t + 1) }} build={buildV12} tall={4} stackBelow={940} />
-            : drawing === 'V-18' ? <StageBuilt key="V-18" title="Alzheimer’s lens" subtitle="Six cell types in the head of the caudate, donor by donor, along the course of Alzheimer’s disease" datasets={d.datasets} onCredits={() => setDialog('credits')} load={diseaseLoad} loadingWhat="the disease counts" onRetry={() => { setDiseaseErr(null); setDiseaseTry(t => t + 1) }} build={buildV18} tall={3.9} stackBelow={900} />
-            : drawing === 'V-15' ? <StageBuilt key="V-15" title="Matching cell types across species" subtitle="One cross-species taxonomy of the basal ganglia: which cell types human, macaque and marmoset share" datasets={d.datasets} onCredits={() => setDialog('credits')} load={crossLoad} loadingWhat="the taxonomy" onRetry={() => { setCrossErr(null); setCrossTry(t => t + 1) }} build={buildV15} tall={4} stackBelow={1000} />
-            : drawing === 'V-22' ? <StageBuilt key="V-22" title="Gene lens: the dopamine receptors" subtitle="Where DRD1 and DRD2 are switched on in one macaque plane through the striatum, side by side at one scale" datasets={d.datasets} onCredits={() => setDialog('credits')} load={geneLoad} loadingWhat="the macaque plane" onRetry={retryLineup} build={buildV22} tall={2.4} stackBelow={640} />
-            : drawing === 'V-21' ? <StageBuilt key="V-21" title="Four species at one scale" subtitle="Each primate’s plane with the most striatum (within a download limit), and the mouse section on show, side by side at one scale" datasets={d.datasets} onCredits={() => setDialog('credits')} load={lineupLoad} loadingWhat="the four sections" onRetry={retryLineup} build={buildV21} tall={2.6} stackBelow={700} />
-            : drawing === 'V-19' ? <StageBuilt key="V-19" title="The striatum in old age" subtitle="Six cell types of the mouse striatum in young adult and old mice, each within its own group" datasets={d.datasets} onCredits={() => setDialog('credits')} load={timeLoad} loadingWhat="the counts" onRetry={() => { setTimeErr(null); setTimeTry(t => t + 1) }} build={buildV19} tall={3.4} stackBelow={900} />
-            : drawing === 'V-20' ? <StageBuilt key="V-20" title="The cortex from embryo to adult" subtitle="The cell classes of the developing mouse cortex, one bar per mouse in age order: whole brain early, then cerebrum, then visual cortex" datasets={d.datasets} onCredits={() => setDialog('credits')} load={timeLoad} loadingWhat="the counts" onRetry={() => { setTimeErr(null); setTimeTry(t => t + 1) }} build={buildV20} tall={1.2} />
+            : drawing === 'V-12' ? <StageBuilt key="V-12" title="Parkinson’s lens" subtitle="The basal ganglia loop as the classic model predicts it in Parkinson’s, beside real substantia nigra samples" datasets={d.datasets} onCredits={() => setDialog('credits')} load={diseaseLoad} loadingWhat="the disease counts" onRetry={() => { setDiseaseErr(null); setDiseaseTry(t => t + 1) }} build={buildV12} tall={1.6} stackBelow={940} />
+            : drawing === 'V-18' ? <StageBuilt key="V-18" title="Alzheimer’s lens" subtitle="Six cell types in the head of the caudate, donor by donor, along the course of Alzheimer’s disease" datasets={d.datasets} onCredits={() => setDialog('credits')} load={diseaseLoad} loadingWhat="the disease counts" onRetry={() => { setDiseaseErr(null); setDiseaseTry(t => t + 1) }} build={buildV18} tall={1.6} stackBelow={900} />
+            : drawing === 'V-15' ? <StageBuilt key="V-15" title="Matching cell types across species" subtitle="One cross-species taxonomy of the basal ganglia: which cell types human, macaque and marmoset share" datasets={d.datasets} onCredits={() => setDialog('credits')} load={crossLoad} loadingWhat="the taxonomy" onRetry={() => { setCrossErr(null); setCrossTry(t => t + 1) }} build={buildV15} tall={1.3} stackBelow={1000} />
+            : drawing === 'V-22' ? <StageBuilt key="V-22" title="Gene lens: the dopamine receptors" subtitle="Where DRD1 and DRD2 are switched on in one macaque plane through the striatum, side by side at one scale" datasets={d.datasets} onCredits={() => setDialog('credits')} load={geneLoad} loadingWhat="the macaque plane" onRetry={retryLineup} build={buildV22} tall={1.6} stackBelow={640} />
+            : drawing === 'V-21' ? <StageBuilt key="V-21" title="Four species at one scale" subtitle="Each primate’s plane with the most striatum (within a download limit), and the mouse section on show, side by side at one scale" datasets={d.datasets} onCredits={() => setDialog('credits')} load={lineupLoad} loadingWhat="the four sections" onRetry={retryLineup} build={buildV21} tall={1.4} stackBelow={700} />
+            : drawing === 'V-19' ? <StageBuilt key="V-19" title="The striatum in old age" subtitle="Six cell types of the mouse striatum in young adult and old mice, each within its own group" datasets={d.datasets} onCredits={() => setDialog('credits')} load={timeLoad} loadingWhat="the counts" onRetry={() => { setTimeErr(null); setTimeTry(t => t + 1) }} build={buildV19} tall={1.6} stackBelow={900} />
+            : drawing === 'V-20' ? <StageBuilt key="V-20" title="The cortex from embryo to adult" subtitle="The cell classes of the developing mouse cortex, one bar per mouse in age order: whole brain early, then cerebrum, then visual cortex" datasets={d.datasets} onCredits={() => setDialog('credits')} load={timeLoad} loadingWhat="the counts" onRetry={() => { setTimeErr(null); setTimeTry(t => t + 1) }} build={buildV20} tall={0.9} />
             : drawing === 'V-14' ? <StageSchedule human={human} mouse={mouse} load={sectionsLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onRetry={retrySections} />
             : drawing === 'V-17' ? <StageLearning onOpen={pick} available={id => !!drawingById(id)} />
             : null}

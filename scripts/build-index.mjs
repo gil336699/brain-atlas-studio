@@ -62,6 +62,7 @@ async function geneRanges(P, entry) {
   const blocks = entry.planes.flatMap(p => p.blocks).sort((a, b) => a.ranges.slab[0] - b.ranges.slab[0])
   const G = lines(P.genes)
   const header = dec.decode((await G.next()).value.line)
+  if (!header.startsWith('cell_label,')) throw new Error(`${P.genes}: unexpected columns: ${header}`)
   for (const k of blocks) {
     let first = null, last = null
     for (let r = 0; r < k.rows; r++) {
@@ -72,10 +73,13 @@ async function geneRanges(P, entry) {
     }
     k.ranges.genes = [first.start, last.next]
     const res = await fetch(`${BUCKET}/${P.files.slab}`, { headers: { Range: `bytes=${k.ranges.slab[0]}-${k.ranges.slab[0] + 199}` } })
+    if (res.status !== 206) throw new Error(`${P.files.slab}: range read answered ${res.status}`)
     const slabLabel = (await res.text()).split(',')[0]
     const geneLabel = dec.decode(first.line).split(',')[0]
     if (slabLabel !== geneLabel) throw new Error(`${P.genes}: block at ${k.ranges.slab[0]} starts with ${geneLabel}, the slab table with ${slabLabel}`)
   }
+  // The gene table must hold exactly the slab table's cells: nothing may be left over.
+  if (!(await G.next()).done) throw new Error(`${P.genes}: has rows after the slab table's last cell`)
   return { file: await head(P.genes), header }
 }
 
@@ -195,6 +199,7 @@ async function primate(P) {
   const hb = (await B.next()).value
   const header = { slab: dec.decode(ha.line), mmc: dec.decode(hb.line) }
   const iPlane = header.slab.split(',').indexOf('slab_plane_label')
+  if (iPlane < 0 || !header.slab.startsWith('cell_label,') || !header.mmc.startsWith('cell_label,')) throw new Error(`${P.dataset}: unexpected columns: ${header.slab} / ${header.mmc}`)
   const planes = new Map()
   let block = null, n = 0, missing = 0
   // Same merge join: mmc rows are matched to slab rows by cell label.
@@ -272,7 +277,11 @@ if (process.argv.includes('--genes')) {
   // Quick update: keep the human and mouse index, add or refresh macaque and marmoset.
   const index = JSON.parse(fs.readFileSync(OUT, 'utf8'))
   const [mq, mm] = await Promise.all([primate(MACAQUE), primate(MARMOSET)])
-  for (const [x, P] of [[mq, MACAQUE], [mm, MARMOSET]]) { const pick = await byStriatum(P, x.planes); if (pick) x.defaultPlane = pick.label }
+  for (const [x, P] of [[mq, MACAQUE], [mm, MARMOSET]]) {
+    const pick = await byStriatum(P, x.planes); if (pick) x.defaultPlane = pick.label
+    // Every rebuild keeps the gene ranges, or the gene lens would find none.
+    if (P.genes) x.genes = await geneRanges(P, x)
+  }
   index.macaque = mq
   index.marmoset = mm
   fs.writeFileSync(OUT, JSON.stringify(index))
@@ -285,7 +294,10 @@ if (process.argv.includes('--genes')) {
   console.log(`volumes updated: ${Object.keys(index.volumes).join(', ')}`)
 } else {
   const [m, h, v, mq, mm] = await Promise.all([mouse(), human(), volumes(), primate(MACAQUE), primate(MARMOSET)])
-  for (const [x, P] of [[mq, MACAQUE], [mm, MARMOSET]]) { const pick = await byStriatum(P, x.planes); if (pick) x.defaultPlane = pick.label }
+  for (const [x, P] of [[mq, MACAQUE], [mm, MARMOSET]]) {
+    const pick = await byStriatum(P, x.planes); if (pick) x.defaultPlane = pick.label
+    if (P.genes) x.genes = await geneRanges(P, x)
+  }
   const lineup = await byStriatum(HUMAN, h.planes, 115e6)
   if (lineup) h.lineupPlane = lineup.label
   const index = { schema: 'brain-atlas-studio/data-index', version: 1, built: new Date().toISOString().slice(0, 10), bucket: BUCKET, mouse: m, human: h, macaque: mq, marmoset: mm, volumes: v }

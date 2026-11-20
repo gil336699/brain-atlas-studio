@@ -63,15 +63,16 @@ export function buildAging(t: TimeSummary, W: number, H: number): Built3D {
   const cols = W >= 900 ? 3 : W >= 540 ? 2 : 1, rows = Math.ceil(series.length / cols)
   const chars = Math.max(34, Math.floor((W - 24) / 6.4))
   const [d0, d1] = neuronShareRange(t, 'STR - STRd'), [v0, v1] = neuronShareRange(t, 'STR - STRv')
-  const range = (a: number, c: number) => `${Math.round(a * 100)}–${Math.round(c * 100)} %`
+  const range = (a: number, c: number) => (Number.isFinite(a) && Number.isFinite(c) ? `${Math.round(a * 100)}–${Math.round(c * 100)} %` : 'no samples')
   const notes = [
     'Each dot is one sample of one mouse: the ventral striatum (filled) or the dorsal striatum (ring). The bar is the median.',
     `Neuron types are shares of the neurons in libraries sorted for neurons; the other types are shares of the non-neuronal cells in unsorted libraries. Unsorted samples hold few neurons, most of all in the dorsal striatum (${range(d0, d1)} of cells at both ages, against ${range(v0, v1)} in the ventral striatum), so the share of neurons itself is not drawn. Dorsal samples take in the deep cortex above the striatum, so their spiny-neuron shares are too low: compare young with old within each region.`,
   ].map(x => wrap(x, chars))
   const noteH = notes.reduce((a, l) => a + l.length * 15 + 6, 0)
   b.texts.push({ text: 'The mouse striatum in youth and old age', x: 12, y: 16, size: 13, weight: 700 })
-  b.texts.push({ text: `${mice('adult')} young adult mice (about 2 months) and ${mice('aged')} old mice (about 18 months)`, x: 12, y: 34, size: 11.5, color: SUB })
-  const top = 52, gx = 22, gy = 18
+  const sub = wrap(`${mice('adult')} young adult mice (about 2 months) and ${mice('aged')} old mice (about 18 months)`, chars)
+  sub.forEach((l, i) => b.texts.push({ text: l, x: 12, y: 34 + i * 15, size: 11.5, color: SUB }))
+  const top = 52 + (sub.length - 1) * 15, gx = 22, gy = 18
   const pw = (W - 24 - gx * (cols - 1)) / cols, ph = Math.max(170, (H - top - noteH - 30 - gy * (rows - 1)) / rows)
   series.forEach((se, k) => {
     const c = k % cols, r = Math.floor(k / cols), x = 12 + c * (pw + gx), y = top + r * (ph + gy)
@@ -160,8 +161,9 @@ export function buildDevelopment(t: TimeSummary, W: number, H: number): Built3D 
   ].flatMap(x => wrap(x, chars))
   const bottom = 64 + keyRows * 20 + notes.length * 15 + 12
   b.texts.push({ text: 'The mouse cortex from embryo to adult', x: 12, y: 16, size: 13, weight: 700 })
-  b.texts.push({ text: `${ds.length} mice; ${ds.reduce((a, d) => a + d.n, 0).toLocaleString('en-US')} cells; share of each mouse’s cells`, x: 12, y: 34, size: 11.5, color: SUB })
-  const ax = 52, ay = 56, aw = W - ax - 16, ah = Math.max(120, H - ay - bottom)
+  const sub = wrap(`${ds.length} mice; ${ds.reduce((a, d) => a + d.n, 0).toLocaleString('en-US')} cells; share of each mouse’s cells`, chars)
+  sub.forEach((l, i) => b.texts.push({ text: l, x: 12, y: 34 + i * 15, size: 11.5, color: SUB }))
+  const ax = 52, ay = 56 + (sub.length - 1) * 15, aw = W - ax - 16, ah = Math.max(120, H - ay - bottom)
   const bw = aw / Math.max(1, ds.length), gap = Math.min(2, bw * 0.15)
   b.strokes.push({ pts: [[ax, ay, ax, ay + ah, ax + aw, ay + ah]], pen: 1, color: INK, layer: 'dev-axis' })
   for (let v = 0; v <= 1 + 1e-9; v += niceStep(1, 4)) {

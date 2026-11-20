@@ -43,7 +43,8 @@ export function stripChart(b: Built3D, x: number, y: number, w: number, h: numbe
   const Y = (v: number) => ay + ah - (v / yMax) * ah
   // Axis, ticks and light rules.
   b.strokes.push({ pts: [[ax, ay, ax, ay + ah, ax + aw, ay + ah]], pen: 1, color: INK, layer: `${layer}-axis` })
-  const decimals = step * 100 < 1 ? 1 : 0
+  // Decimals from the step, so 2.5 % steps read 2.5, 5.0, 7.5 rather than rounding to 3 and 8.
+  const decimals = Number.isInteger(Math.round(step * 1e6) / 1e4) ? 0 : 1
   for (let v = 0; v <= yMax + 1e-9; v += step) {
     const ty = Y(v)
     if (v > 0) b.strokes.push({ pts: [[ax + 1, ty, ax + aw, ty]], pen: 0, color: RULE, layer: `${layer}-rules` })
@@ -143,13 +144,16 @@ export function permutationP(lo: number[], hi: number[]): number {
       for (let j = i + 1; j < k; j++) idx[j] = idx[j - 1]! + 1
     }
   } else {
+    // mulberry32: 32-bit integer steps (Math.imul), so the sequence never loses precision.
     let seed = 12345
-    const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+    const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
     for (let t = 0; t < 20000; t++) {
       const sh = [...all]
       for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [sh[i], sh[j]] = [sh[j]!, sh[i]!] }
       total++; if (auc(sh.slice(0, k), sh.slice(k)) >= obs - 1e-12) atLeast++
     }
+    // A sampled p-value counts the observed split too, so it is never 0.
+    return (atLeast + 1) / (total + 1)
   }
   return atLeast / total
 }
@@ -221,7 +225,7 @@ const NEURON_HOODS = new Set(['LGE', 'MGE', 'CGE', 'LSX'])
  */
 export function adSeries(s: DiseaseSummary): AdSeries[] {
   const T = s.alzheimers.types
-  const isNeuron = T.map(t => NEURON_HOODS.has(t.neighborhood.trim()))
+  const isNeuron = T.map(t => NEURON_HOODS.has((t.neighborhood ?? '').trim()))
   const defs: { key: string; label: string; within: 'neurons' | 'other'; pick: (i: number) => boolean }[] = [
     { key: 'd1', label: 'D1 spiny neurons', within: 'neurons', pick: i => T[i]!.subclass === 'STR D1 MSN' },
     { key: 'd2', label: 'D2 spiny neurons', within: 'neurons', pick: i => T[i]!.subclass === 'STR D2 MSN' },
@@ -244,7 +248,7 @@ export function adSeries(s: DiseaseSummary): AdSeries[] {
 /** The caudate's somatostatin interneurons (Sst Chodl and STR SST-RSPO2) within neurons, against the score: the cortex's early loser. */
 export function sstRho(s: DiseaseSummary): number {
   const T = s.alzheimers.types
-  const isNeuron = T.map(t => NEURON_HOODS.has(t.neighborhood.trim()))
+  const isNeuron = T.map(t => NEURON_HOODS.has((t.neighborhood ?? '').trim()))
   const pick = T.map(t => /^Sst Chodl/.test(t.supertype) || t.supertype === 'STR SST-RSPO2 GABA')
   const pts = s.alzheimers.donors.filter(d => d.cps !== null && Number.isFinite(d.cps)).map(d => {
     let part = 0, whole = 0
@@ -267,7 +271,7 @@ function scorePanel(b: Built3D, x: number, y: number, w: number, h: number, se: 
   for (let v = 0; v <= yMax + 1e-9; v += step) {
     const ty = Y(v)
     if (v > 0) b.strokes.push({ pts: [[ax + 1, ty, ax + aw, ty]], pen: 0, color: RULE, layer: `${layer}-rules` })
-    b.texts.push({ text: `${Math.round(v * 100)} %`, x: ax - 5, y: ty + 4, size: 10, align: 'right', color: SUB })
+    b.texts.push({ text: `${(v * 100).toFixed(Number.isInteger(Math.round(step * 1e6) / 1e4) ? 0 : 1)} %`, x: ax - 5, y: ty + 4, size: 10, align: 'right', color: SUB })
   }
   for (const v of [0, 0.5, 1]) {
     b.strokes.push({ pts: [[X(v), ay + ah, X(v), ay + ah + 4]], pen: 1, color: INK, layer: `${layer}-axis` })
@@ -293,21 +297,25 @@ export function buildAlzheimers(s: DiseaseSummary, W: number, H: number): Built3
     `Most libraries were sorted to 70 % NeuN-positive (neuronal) nuclei, some to 45–62 %, so each share is within its own group, not of the whole caudate. In the cortex the same project found an early loss of somatostatin interneurons; ${flat ? `here none of these six groups moves clearly with the score (all within ±0.4${Number.isFinite(sst) ? `; somatostatin interneurons alone ${signed(sst)}` : ''}), though only ${early} donors are early in the course (score under 0.5).` : `here ${strongest.label.toLowerCase()} change most with the score.`}`,
   ].map(t => wrap(t, chars))
   const noteH = notes.reduce((a, l) => a + l.length * 15 + 6, 0)
-  b.texts.push({ text: 'The head of the caudate across the course of Alzheimer’s disease', x: 12, y: 16, size: 13, weight: 700 })
+  wrap('The head of the caudate across the course of Alzheimer’s disease', Math.max(24, Math.floor((W - 24) / 7.4))).forEach((l, i) => b.texts.push({ text: l, x: 12, y: 16 + i * 17, size: 13, weight: 700 }))
+  const titleExtra = wrap('The head of the caudate across the course of Alzheimer’s disease', Math.max(24, Math.floor((W - 24) / 7.4))).length * 17 - 17
   const stage = (k: string) => donors.filter(d => d.adnc === k).length
-  b.texts.push({ text: `${donors.length} donors (ADNC: not AD ${stage('Not AD')}, low ${stage('Low')}, intermediate ${stage('Intermediate')}, high ${stage('High')}); ${nuclei.toLocaleString('en-US')} nuclei`, x: 12, y: 34, size: 11.5, color: SUB })
-  const top = 52, gx = 18, gy = 16
-  const pw = (W - 24 - gx * (cols - 1)) / cols, ph = Math.max(130, (H - top - noteH - 18 - gy * (rows - 1)) / rows)
+  const subLines = wrap(`${donors.length} donors (ADNC: not AD ${stage('Not AD')}, low ${stage('Low')}, intermediate ${stage('Intermediate')}, high ${stage('High')}); ${nuclei.toLocaleString('en-US')} nuclei`, chars)
+  subLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: 34 + titleExtra + i * 15, size: 11.5, color: SUB }))
+  const groupsLine = wrap('Shares of all neurons: D1, D2 and interneurons. Shares of all other cells: microglia, astrocytes and oligodendrocytes.', chars)
+  const top = 52 + titleExtra + (subLines.length - 1) * 15, gx = 18, gy = 16
+  const pw = (W - 24 - gx * (cols - 1)) / cols, ph = Math.max(130, (H - top - noteH - 18 - groupsLine.length * 15 - gy * (rows - 1)) / rows)
   series.forEach((se, k) => {
     const c = k % cols, r = Math.floor(k / cols)
     scorePanel(b, 12 + c * (pw + gx), top + r * (ph + gy), pw, ph, se, `ad-${se.key}`)
   })
   // Which group each row of panels is a share of.
   let ny = top + rows * ph + (rows - 1) * gy + 12
-  b.texts.push({ text: 'Shares of all neurons: D1, D2 and interneurons. Shares of all other cells: microglia, astrocytes and oligodendrocytes.', x: 12, y: ny, size: 11, color: INK }); ny += 18
+  for (const l of groupsLine) { b.texts.push({ text: l, x: 12, y: ny, size: 11, color: INK }); ny += 15 }
+  ny += 3
   for (const lines of notes) { for (const l of lines) { b.texts.push({ text: l, x: 12, y: ny, size: 11, color: SUB }); ny += 15 } ny += 6 }
   if (strongest) b.facts.push(`${donors.length} donors. The largest rank correlation with the score is ${strongest.label.toLowerCase()} (${strongest.rho >= 0 ? '+' : '−'}${Math.abs(strongest.rho).toFixed(2)}).`)
-  b.alt = [`Six small dot charts, one per cell type, each with one dot per donor: the type’s share within its group against the Alzheimer’s pseudo-progression score. ${series.map(x => `${x.label}: rank correlation ${x.rho.toFixed(2)}`).join('; ')}.`]
+  b.alt = [`Six small dot charts, one per cell type, each with one dot per donor: the type’s share within its group against the Alzheimer’s pseudo-progression score. ${series.map(x => `${x.label}: ${Number.isFinite(x.rho) ? `rank correlation ${x.rho.toFixed(2)}` : 'too few donors to compare'}`).join('; ')}.`]
   return b
 }
 

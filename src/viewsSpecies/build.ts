@@ -29,7 +29,8 @@ export function buildMatching(x: CrossSpecies, W: number, H: number): Built3D {
     'A dash means no cells of that group were sampled in that species, not that the species lacks the type. Each species was sampled from its own dissections of the basal ganglia, and nuclei were sorted to about 70 % neurons, so glia look rarer than in tissue: compare which types were sampled and their rough size, not exact shares.',
     'Mouse is not in these files; the taxonomy’s paper aligned its groups to the whole mouse brain taxonomy, where its D1 and D2 spiny neurons match the STR D1 Gaba and STR D2 Gaba subclasses (Johansen et al. 2026).',
   ].flatMap(t => wrap(t, Math.max(40, Math.floor((W - 24) / 6.2))))
-  const keyH = 62 + keyNotes.length * 15
+  // A narrow key wraps its symbols to a second row.
+  const keyH = 62 + keyNotes.length * 15 + (W < 470 ? 20 : 0)
   b.texts.push({ text: 'The same cell types in three primates', x: 12, y: 16, size: 13, weight: 700 })
   // The subtitle wraps on narrow frames; the schedule starts under it.
   const top = noteLines(b, `${groups.length} groups of the basal ganglia cross-species taxonomy; ${PRIMATES.map(p => `${p.toLowerCase()} ${x.totals[p].toLocaleString('en-US')}`).join(', ')} cells in these groups`, 12, 34, Math.max(30, Math.floor((W - 24) / 6.4)), 11.5, SUB) + 8
@@ -37,7 +38,9 @@ export function buildMatching(x: CrossSpecies, W: number, H: number): Built3D {
   const blockW = (W - 24 - (blocks - 1) * 28) / blocks
   const colW = Math.min(76, Math.max(46, blockW * 0.16)), nameW = blockW - colW * 3
   const rMax = Math.min(rowH * 0.62, colW * 0.3)
-  const size = rowH >= 15 ? 11 : 10
+  // Group names shrink to fit their column on narrow frames, never running into the first species column.
+  const longest = Math.max(...groups.map(g => g.group.length))
+  const size = Math.max(8.5, Math.min(rowH >= 15 ? 11 : 10, (nameW - 6) / (longest * 0.56)))
   for (let k = 0; k < blocks; k++) {
     const bx = 12 + k * (blockW + 28)
     let y = top + 10
@@ -66,19 +69,23 @@ export function buildMatching(x: CrossSpecies, W: number, H: number): Built3D {
   }
   // Key: dot areas for round shares, and what a dash means.
   const ky = H - keyH + 18
-  b.texts.push({ text: 'Dot area is the group’s share of that species’ cells in these groups:', x: 12, y: ky, size: 11, color: INK })
-  let kx = 12
+  const keyHead = wrap('Dot area is the group’s share of that species’ cells in these groups:', Math.max(30, Math.floor((W - 24) / 6.2)))
+  keyHead.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky - (keyHead.length - 1 - i) * 14, size: 11, color: INK }))
+  // Key items flow left to right and wrap to a second row on narrow frames.
+  let kx = 12, kRow = 0
+  const place = (w: number) => { if (kx + w > W - 12 && kx > 12) { kx = 12; kRow++ } const at = { x: kx, y: ky + 20 + kRow * 20 }; kx += w; return at }
   for (const s of [0.01, 0.05, 0.1].filter(v => v <= maxShare * 1.2)) {
-    const r = dotRadius(s, maxShare, rMax)
-    b.dots!.push({ x: kx + r, y: ky + 20, r, color: DOT, layer: 'key' })
-    b.texts.push({ text: `${Math.round(s * 100)} %`, x: kx + 2 * r + 6, y: ky + 24, size: 11 })
-    kx += 2 * r + 48
+    const r = dotRadius(s, maxShare, rMax), at = place(2 * r + 48)
+    b.dots!.push({ x: at.x + r, y: at.y, r, color: DOT, layer: 'key' })
+    b.texts.push({ text: `${Math.round(s * 100)} %`, x: at.x + 2 * r + 6, y: at.y + 4, size: 11 })
   }
-  b.strokes.push({ pts: [[kx, ky + 20, kx + 6, ky + 20]], pen: 1, color: SUB, layer: 'key' })
-  b.texts.push({ text: 'none sampled', x: kx + 12, y: ky + 24, size: 11 })
-  b.dots!.push({ x: kx + 112, y: ky + 20, r: 4, color: ACCENT, layer: 'key' })
-  b.texts.push({ text: 'spiny projection neurons', x: kx + 122, y: ky + 24, size: 11 })
-  keyNotes.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky + 48 + i * 15, size: 11, color: SUB }))
+  const dash = place(96)
+  b.strokes.push({ pts: [[dash.x, dash.y, dash.x + 6, dash.y]], pen: 1, color: SUB, layer: 'key' })
+  b.texts.push({ text: 'none sampled', x: dash.x + 12, y: dash.y + 4, size: 11 })
+  const spiny = place(156)
+  b.dots!.push({ x: spiny.x + 4, y: spiny.y, r: 4, color: ACCENT, layer: 'key' })
+  b.texts.push({ text: 'spiny projection neurons', x: spiny.x + 14, y: spiny.y + 4, size: 11 })
+  keyNotes.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky + 48 + kRow * 20 + i * 15, size: 11, color: SUB }))
   const inAll = groups.filter(g => PRIMATES.every(p => g.counts[p] > 0)).length
   b.facts.push(`${inAll} of the ${groups.length} groups have cells from all three primates in these samples.`)
   b.alt = [`A schedule of ${groups.length} cell-type groups with a column for each of human, macaque and marmoset; a dot's area is the group's share of that species' cells in these groups. ${inAll} groups have cells from all three primates in these samples.`]
@@ -107,17 +114,24 @@ export function buildFourSpecies(secs: Partial<Record<AnySpecies, SectionData | 
   const ds = LINEUP.map(sp => secs[sp]).filter((d): d is SectionData => !!d)
   if (!ds.length) return b
   const wide = W >= 700
-  const head = 46, foot = 64, gap = 22
+  // Room above each pane for the species name and up to two lines of title.
+  const head = 62, gap = 22
+  const noteText = `All at one scale. Canonical D1 spiny neurons red dots, D2 red rings, other cells grey. Each section is thinned to at most ${MAX_DOTS.toLocaleString('en-US')} cells, so dot density compares only within a pane; blank areas inside a plane are gaps in the data.`
+  const noteN = wrap(noteText, Math.max(40, Math.floor((W - 24) / 6.2))).length
+  // The scale bar and the wrapped note under the panes.
+  const foot = 46 + noteN * 15
   const dims = ds.map(d => ({ w: d.bbox[2] - d.bbox[0], h: d.bbox[3] - d.bbox[1] }))
   // One scale for all: in a row on wide frames, in a column on narrow ones.
   // Each pane is at least as wide as its title, so small sections never crowd their neighbours' labels.
-  const titleW = ds.map(d => Math.max(SPECIES_NAME[d.species].length * 7.4, d.title.length * 5.9) + 8)
+  const titleLines = ds.map(d => wrap(d.title, 30))
+  const titleW = ds.map((d, k) => Math.max(SPECIES_NAME[d.species].length * 7.4, ...titleLines[k]!.map(l => l.length * 5.9)) + 8)
   // px per mm; an export passes its own scale (px per µm). In a row, refit once for the title widths.
   const fitRow = (extra: number) => Math.min((W - 24 - gap * (ds.length - 1) - extra) / dims.reduce((a, q) => a + q.w, 0), (H - head - foot - 40) / Math.max(...dims.map(q => q.h)))
   let s = o.scale ? o.scale * 1000 : wide
     ? fitRow(0)
     : Math.min((W - 24) / Math.max(...dims.map(q => q.w)), (H - foot - ds.length * (head + 16)) / dims.reduce((a, q) => a + q.h, 0))
-  if (wide && !o.scale) s = fitRow(dims.reduce((a, q, k) => a + Math.max(0, titleW[k]! - q.w * s), 0))
+  // Refit until the scale settles: shrinking the panes can make more of them as wide as their titles.
+  if (wide && !o.scale) for (let it = 0; it < 8; it++) { const next = fitRow(dims.reduce((a, q, k) => a + Math.max(0, titleW[k]! - q.w * s), 0)); if (Math.abs(next - s) < 1e-6) break; s = next }
   let x = 12, y = head
   const facts: string[] = []
   const base = head + Math.max(...dims.map(q => q.h)) * s
@@ -142,9 +156,9 @@ export function buildFourSpecies(secs: Partial<Record<AnySpecies, SectionData | 
       else if (g === GROUP_INDEX.d2) b.dots!.push({ x: X(xx), y: Y(yy), r: 1.3, color: ACCENT, ring: true, layer: `${d.species}-canonical-d2` })
       else b.dots!.push({ x: X(xx), y: Y(yy), r: 0.8, color: CONTEXT.neu, layer: `${d.species}-other-cells` })
     }
-    const ty = wide ? head - 26 : y - 26
+    const ty = (wide ? head : y) - 40
     b.texts.push({ text: SPECIES_NAME[d.species], x: ox, y: ty, size: 12.5, weight: 600 })
-    b.texts.push({ text: d.title, x: ox, y: ty + 15, size: 10.5, color: SUB })
+    titleLines[k]!.forEach((l, i) => b.texts.push({ text: l, x: ox, y: ty + 15 + i * 12, size: 10.5, color: SUB }))
     const sw = striatumWidth(d)
     // The primate planes are tissue blocks whose edges cut the striatum, so their widths are minimums.
     if (sw) facts.push(`${SPECIES_NAME[d.species].toLowerCase()} ${d.species === 'mouse' ? '' : 'at least '}${sw.toFixed(sw < 10 ? 1 : 0)} mm${d.species === 'mouse' ? ' (one hemisphere)' : ''}`)
@@ -153,7 +167,7 @@ export function buildFourSpecies(secs: Partial<Record<AnySpecies, SectionData | 
   })
   b.scales.push({ x: 12, y: (wide ? base : y - head) + 28, pxPerUm: s / 1000 })
   const strokeOut = wide ? base + 52 : y - head + 52
-  noteLines(b, `All at one scale. Canonical D1 spiny neurons red dots, D2 red rings, other cells grey. Each section is thinned to at most ${MAX_DOTS.toLocaleString('en-US')} cells, so dot density compares only within a pane; blank areas inside a plane are gaps in the data.`, 12, Math.min(H - 20, strokeOut), Math.max(40, Math.floor((W - 24) / 6.2)), 11, SUB)
+  noteLines(b, noteText, 12, strokeOut, Math.max(40, Math.floor((W - 24) / 6.2)), 11, SUB)
   if (facts.length) b.facts.push(`Width where each section cuts the striatum: ${facts.join(', ')}; the primate planes are blocks whose edges cut it.`)
   b.alt = [`Four sections through the basal ganglia at one scale, ${ds.map(d => `${SPECIES_NAME[d.species].toLowerCase()} (${d.title})`).join(', ')}. ${b.facts[0] ?? ''}`]
   return b

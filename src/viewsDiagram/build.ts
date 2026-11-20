@@ -44,7 +44,7 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
     : ['Direct path: D1 cells inhibit the output nuclei (GPi and SNr). Indirect path: D2 cells inhibit GPe, which inhibits the STN, which excites the output nuclei. Hyperdirect path: cortex to STN. Dopamine from the SNc excites D1 cells and damps D2 cells.']
   const listLines = list.flatMap(t => wrap(t, charsIn(W - 24)))
   const noteLines = notes.flatMap(t => wrap(t, charsIn(W - 24)))
-  const bottom = 22 + 20 + (listLines.length ? listLines.length * 15 + 8 : 0) + noteLines.length * 15 + 6
+  const bottom = 22 + 20 + (W < 340 ? 20 : 0) + (listLines.length ? listLines.length * 15 + 8 : 0) + noteLines.length * 15 + 6
   const s = Math.max(0.2, Math.min(W / VW, (H - 8 - bottom) / VD)), ox = (W - VW * s) / 2, oy = 4
   const P = (x: number, y: number): [number, number] => [ox + x * s, oy + y * s]
   const fs = (px: number) => Math.max(9.5, px * Math.min(1, s * 1.1))
@@ -121,10 +121,14 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
   }
   keyAt(12, 'excites', 'exc', INK, undefined, 'excites')
   keyAt(112, 'inhibits', 'inh', INK, undefined, 'inhibits')
-  keyAt(214, 'dopamine', 'exc', ACCENT, [6, 3], 'dopamine')
-  b.texts.push({ text: pd ? 'Parkinson’s, as the model predicts' : 'Healthy', x: 12, y: ky + 24, size: 12, weight: 700 })
-  listLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky + 42 + i * 15, size: 11.5, color: pd ? ACCENT : INK }))
-  const ly0 = ky + 42 + (listLines.length ? listLines.length * 15 + 8 : 0)
+  // On the narrowest frames the third key item takes a row of its own.
+  const keyWrap = W < 340
+  if (keyWrap) { const y2 = ky + 20; line([[kx(12), (y2 - oy) / s], [kx(42), (y2 - oy) / s]], 'key', 'exc', 2, ACCENT, [6, 3], 'dopamine'); b.texts.push({ text: 'dopamine', x: 50, y: y2 + 4, size: 12 }) }
+  else keyAt(214, 'dopamine', 'exc', ACCENT, [6, 3], 'dopamine')
+  const kd = keyWrap ? 20 : 0
+  b.texts.push({ text: pd ? 'Parkinson’s, as the model predicts' : 'Healthy', x: 12, y: ky + 24 + kd, size: 12, weight: 700 })
+  listLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky + 42 + kd + i * 15, size: 11.5, color: pd ? ACCENT : INK }))
+  const ly0 = ky + 42 + kd + (listLines.length ? listLines.length * 15 + 8 : 0)
   noteLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ly0 + i * 15, size: 11, color: SUB }))
   b.alt = [pd
     ? 'The basal ganglia loop in Parkinson’s, as the classic rate model predicts: the dopamine cells of the compact part of the substantia nigra are lost, so the direct path from D1 cells to the output nuclei (GPi and SNr) weakens, the indirect path from D2 cells strengthens, GPe quietens, the STN drives the output nuclei harder, and they brake the thalamus more, giving less drive back to the cortex. The hyperdirect path from cortex to STN is drawn unchanged.'
@@ -194,7 +198,9 @@ export function buildCellMix(sec: { human: SectionData | null; mouse: SectionDat
     const { units, total } = unitAlloc(counts)
     const bx = wide ? 24 + k * Math.max(block + 80, W / 2) : 24, by = wide ? head : head + k * (block + stackGap)
     b.texts.push({ text: label, x: bx, y: by - 52, size: 13, weight: 600 })
-    b.texts.push({ text: d!.title, x: bx, y: by - 34, size: 11.5, color: SUB })
+    const tl = wrap(d!.title, charsIn((wide ? W / 2 : W) - 36, 11.5))
+    b.texts.push({ text: tl[0]!, x: bx, y: by - 34, size: 11.5, color: SUB })
+    if (tl[1]) b.texts.push({ text: tl.slice(1).join(' '), x: bx, y: by - 21, size: 10.5, color: SUB })
     if (!total) {
       b.texts.push({ text: `No striatum in this ${d!.species === 'human' ? 'plane' : 'section'}.`, x: bx, y: by - 16, size: 11.5, color: SUB })
       alt.push(`${label}: no striatum in this section.`)
@@ -205,7 +211,7 @@ export function buildCellMix(sec: { human: SectionData | null; mouse: SectionDat
     UNIT_ORDER.forEach((g, gi) => { for (let u = 0; u < units[gi]!; u++, q++) unitSquare(b, bx + (q % 10) * (c + gap), by + Math.floor(q / 10) * (c + gap), c, g, `${d!.species}-${g}`) })
     const neurons = units[0]! + units[1]! + units[2]!
     b.texts.push({ text: `Neurons ${neurons} %, glia and other cells ${100 - neurons} %`, x: bx, y: by + block + 18, size: 12, weight: 600 })
-    b.texts.push({ text: `Canonical spiny neurons ${units[0]! + units[1]!} % (D1 ${units[0]}, D2 ${units[1]})`, x: bx, y: by + block + 36, size: 12, color: SUB })
+    b.texts.push({ text: `Canonical spiny neurons ${units[0]! + units[1]!} % (D1 ${units[0]}, D2 ${units[1]})`, x: bx, y: by + block + 36, size: W < 360 ? 11 : 12, color: SUB })
     alt.push(`${label}, ${total} cells: ${UNIT_ORDER.map((_, gi) => `${keyItems[gi]!.name} ${units[gi]} %`).join(', ')}.`)
   })
   // Key, in rows, then the notes.

@@ -13,7 +13,7 @@ import { buildKeyPlan, type Built3D, type Dot, type Stroke } from '../views3d/bu
 /** The nearest pen on the ISO ladder to a width in px. */
 const penFor = (px: number) => { let best = 0; LW.forEach((w, i) => { if (Math.abs(w - px) < Math.abs(LW[best]! - px)) best = i }); return best }
 /** Characters of 11 px text that fit in a width, on the safe side. */
-const charsIn = (w: number) => Math.max(12, Math.floor(w / 6.3))
+const charsIn = (w: number) => Math.max(8, Math.floor(w / 6.3))
 /** Writes wrapped lines of small grey text from y; returns the y below them. */
 function caption(b: Built3D, text: string, x: number, y: number, w: number, size = 11, lineH = 14): number {
   for (const l of wrap(text, charsIn(w))) { b.texts.push({ text: l, x, y, size, color: SUB }); y += lineH }
@@ -52,10 +52,11 @@ export function buildNeurons(pair: { human: Neuron | null; mouse: Neuron | null 
   const b = empty(W, H)
   const ns = [pair.human, pair.mouse].filter((n): n is Neuron => !!n)
   if (!ns.length) return b
-  const narrow = W < 560
+  const narrow = W < 560, listed = W < 400
   const dimSpace = narrow ? 68 : 96, gap = narrow ? 26 : 60, top = 16
-  // Under the ground line: the species, up to two lines of area, the specimen, then the scale bar.
-  const labelH = 24 + 4 * 15 + 36
+  // Under the ground line: the species, up to two lines of area, the specimen, then the scale bar
+  // (listed: two species of three lines each).
+  const labelH = listed ? 24 + ns.length * 52 + 36 : 24 + 4 * 15 + 36
   const tw = ns.reduce((a, n) => a + n.widthUm, 0), mh = Math.max(...ns.map(n => n.heightUm))
   const s = o.scale ?? Math.max(0.01, Math.min((W - 24 - ns.length * dimSpace - gap * (ns.length - 1)) / tw, (H - top - labelH) / mh))
   const ground = top + mh * s
@@ -67,14 +68,25 @@ export function buildNeurons(pair: { human: Neuron | null; mouse: Neuron | null 
     const r = neuronStrokes(n, Xp, Yp, s, n.species, !!o.axon)
     b.strokes.push(...r.strokes); b.dots!.push(...r.dots)
     dimension(b, x - 16, Yp(n.bbox[1]), Yp(n.bbox[3]), `${Math.round(n.heightUm).toLocaleString('en-US')} µm`, `${n.species}-dimension`, narrow ? 11 : 12)
-    // Labels run up to the next cell's dimension line, or the frame's edge.
-    const room = i === ns.length - 1 ? W - 12 - x : n.widthUm * s + gap + dimSpace - 30
-    b.texts.push({ text: speciesName(n), x, y: ground + 24, size: 12.5, weight: 600 })
-    let y = caption(b, areaLine(n), x, ground + 40, room, 11.5, 15)
-    y = caption(b, `Specimen ${n.specimenId}, Allen Cell Types Database`, x, y, room, 11, 15)
-    below = Math.max(below, y)
+    // Labels run up to the next cell's dimension line, or the frame's edge; on the
+    // narrowest frames they are listed full width under the ground line instead.
+    if (!listed) {
+      const room = i === ns.length - 1 ? W - 12 - x : n.widthUm * s + gap + dimSpace - 30
+      b.texts.push({ text: speciesName(n), x, y: ground + 24, size: 12.5, weight: 600 })
+      let y = caption(b, areaLine(n), x, ground + 40, room, 11.5, 15)
+      y = caption(b, `Specimen ${n.specimenId}, Allen Cell Types Database`, x, y, room, 11, 15)
+      below = Math.max(below, y)
+    }
     x += n.widthUm * s + gap
   })
+  if (listed) {
+    let y = ground + 24
+    for (const n of ns) {
+      b.texts.push({ text: speciesName(n), x: 12, y, size: 12.5, weight: 600 })
+      y = caption(b, `${areaLine(n)}; specimen ${n.specimenId}, Allen Cell Types Database`, 12, y + 16, W - 24, 11.5, 15) + 4
+    }
+    below = y
+  }
   b.strokes.push({ pts: [[12, ground + 6, W - 12, ground + 6]], pen: 2, color: INK, layer: 'ground-line' })
   b.scales.push({ x: 12, y: below + 10, pxPerUm: s })
   if (ns.length === 2) {
@@ -143,7 +155,8 @@ export function buildDetail(sec: { human: SectionData | null; mouse: SectionData
     }
     const label = d.species === 'human' ? 'Human striatum' : 'Mouse caudoputamen'
     b.texts.push({ text: label, x: x0, y: y0 + 8, size: 12.5, weight: 600 })
-    b.texts.push({ text: d.title, x: x0, y: y0 + 25, size: 11, color: SUB })
+    // The section title wraps on narrow frames (a mouse title runs to about 55 characters).
+    wrap(d.title, charsIn(cellW - 8)).slice(0, 2).forEach((l, i) => b.texts.push({ text: l, x: x0, y: y0 + 25 + i * 13, size: 11, color: SUB }))
     if (!tag) { b.texts.push({ text: 'No striatum in this section.', x: x0, y: y0 + 40, size: 11.5, color: SUB }); alt.push(`${label}: no striatum in this section.`); return }
     const wx = X(T, tag.x), wy = Y(T, tag.y), wr = Math.max(6, (WINDOW_MM * T.s) * 0.75)
     const box = { x: x0 + cellW - side - 14, y: y0 + head, w: side, h: side }
@@ -174,8 +187,8 @@ export const stepLabel = (ratio: number) => (ratio >= 1.5 ? `× ${Math.round(rat
  */
 export function buildLadder(m: Record<string, Mesh> | null, d: SectionData | null, neuron: Neuron | null, sectionAp: number | null, W: number, H: number, measure: (s: string) => number): Built3D {
   const n = 4, wide = W >= 760, gap = wide ? 52 : 30
-  // Under each frame: its scale bar, then up to six lines of caption.
-  const under = 22 + 14 + 6 * 14
+  // Under each frame: its scale bar, then up to six lines of caption (they start 44 px below it).
+  const under = 44 + 6 * 14 + 10
   const fw = wide ? (W - gap * (n + 1)) / n : W - 24
   const fh = Math.max(60, wide ? H - 36 - under : (H - 30) / n - 18 - under - gap)
   const frames = Array.from({ length: n }, (_, k) => wide ? { x: gap + k * (fw + gap), y: 36, w: fw, h: fh } : { x: 12, y: 30 + k * (fh + 18 + under + gap), w: fw, h: fh })

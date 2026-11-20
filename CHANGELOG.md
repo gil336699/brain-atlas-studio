@@ -17,6 +17,7 @@ The whole drawing set as planned: 21 drawings from whole brain to single neurons
 - The learning path adds five steps for the new drawings.
 - Line art is cleaner: contours of small parts are smoothed, stray hooks at line ends are trimmed, and a line no longer breaks where the depth test flickers along a silhouette.
 - On phones the circuit diagrams list their path labels under the drawing instead of crowding the boxes.
+- Checked by an independent code review before release (8 findings, all fixed): the gene lens survives an index rebuild; switching drawings no longer restarts a download or leaves an old error on screen; text no longer runs off phones, and drawings no longer stretch on tablets; the four-species sheet exports only when all four sections are in; the build scripts refuse a resume that starts in the wrong place; and the sampled permutation test uses a sound random generator. The tests now catch 12 of 12 deliberate breaks of these fixes.
 - Checked by a neuroscience fact-check before release: immune cells are no longer counted among the nigra's neurons; the Parkinson's verdict now follows a permutation test and gives the real reason the groups overlap (how much of the dopamine-rich compact part each dissection took in); the comparison group is called "No PD diagnosis" and the drawing says how many of those donors carry Lewy pathology; V-15 says that a dash means no cells were sampled, not that a species lacks the type.
 
 ## 0.2.0 2026-11-20

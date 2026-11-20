@@ -131,3 +131,42 @@ describe('how much the shares vary', () => {
     expect(dispersionIndex([2, 20, 2, 20], [500, 500, 500, 500])).toBeGreaterThan(5)
   })
 })
+
+describe('the statistics behind the verdicts', () => {
+  it('samples splits soundly when there are too many to list, and never gives p = 0', () => {
+    // 13 against 13: over ten million splits, so 20,000 are sampled.
+    const a = Array.from({ length: 13 }, (_, i) => i), b = Array.from({ length: 13 }, (_, i) => i + 0.5)
+    const same = permutationP(a, b)
+    expect(same).toBeGreaterThan(0.3); expect(same).toBeLessThan(0.7)
+    const apart = permutationP(a, b.map(v => v + 100))
+    expect(apart).toBeGreaterThan(0); expect(apart).toBeLessThan(0.001)
+  })
+  it('gives tied values their mean rank', () => {
+    // Ranks of y with ties averaged are 2, 2, 2, 4, 5: rho = 8 / sqrt(80).
+    expect(spearman([1, 2, 3, 4, 5], [1, 1, 1, 2, 3])).toBeCloseTo(8 / Math.sqrt(80), 4)
+  })
+  it('divides the dispersion by the degrees of freedom', () => {
+    // Pooled share 0.022: each sample contributes 81 / (500 × 0.022 × 0.978); four samples, three degrees of freedom.
+    expect(dispersionIndex([2, 20, 2, 20], [500, 500, 500, 500])).toBeCloseTo((4 * 81) / (500 * 0.022 * 0.978) / 3, 6)
+  })
+  it('keys the verdict on the group that varies most', () => {
+    // Controls vary as counting predicts; the Parkinson's samples vary far more.
+    const good = 'team_lee_sn_rnaseq'
+    const xs = [
+      ...[10, 11, 10, 9, 10].map((d, i) => sample(`c${i}`, good, 'Healthy Control', 500, d)),
+      ...[1, 40, 2, 35, 3].map((d, i) => sample(`p${i}`, good, 'Parkinson\'s disease', 500, d)),
+    ]
+    expect(allText(buildParkinsons(summary(xs), 1280, 660))).toMatch(/far more than counting/)
+  })
+  it('counts only kept teams’ samples with another diagnosis', () => {
+    const xs = [
+      sample('1', 'team_lee_sn_rnaseq', 'Healthy Control', 500, 10), sample('2', 'team_lee_sn_rnaseq', 'Parkinson\'s disease', 500, 3),
+      sample('3', 'team_jakobsson_sn_rnaseq', 'Other neurological disorder', 10, 0), sample('4', 'team_jakobsson_sn_rnaseq', 'Healthy Control', 10, 0),
+    ]
+    expect(pdStats(summary(xs)).otherDx).toBe(0)
+  })
+  it('leaves out Alzheimer’s donors without a score', () => {
+    const donors = [donor(1, 0.1), donor(2, 0.5), { ...donor(3, 0.9), cps: null }]
+    for (const se of adSeries(summary([sample('1', 'team_lee_sn_rnaseq', 'Healthy Control', 500, 10)], donors))) expect(se.points).toHaveLength(2)
+  })
+})

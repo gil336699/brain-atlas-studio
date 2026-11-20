@@ -191,7 +191,8 @@ async function alzheimers() {
   return {
     dataset: AD.dataset,
     files: await Promise.all([AD.library, AD.donors, AD.disease, AD.cells, AD.terms].map(head)),
-    types: aliases.map(a => types.get(a)),
+    // Every type carries all three names, empty where the taxonomy has none.
+    types: aliases.map(a => ({ supertype: '', subclass: '', neighborhood: '', ...types.get(a) })),
     donors,
   }
 }

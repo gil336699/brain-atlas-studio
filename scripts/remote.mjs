@@ -1,5 +1,6 @@
 // Read files from the Allen Brain Cell Atlas bucket, shared by the build scripts.
-export const BUCKET = 'https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com'
+// The bucket; ABC_BUCKET points the scripts at another host (a local test server).
+export const BUCKET = process.env.ABC_BUCKET ?? 'https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com'
 
 const NL = 0x0a
 
@@ -22,9 +23,16 @@ export async function* lines(path) {
   let base = 0 // absolute offset of carry[0]
   let reader = null
   let retries = 0
+  const { size } = await head(path)
   const open = async () => {
     const res = await retryFetch(`${BUCKET}/${path}`, base ? { headers: { Range: `bytes=${base}-` } } : {})
-    if (!(res.ok || res.status === 206) || !res.body) throw new Error(`${path}: HTTP ${res.status}`)
+    if (!res.body) throw new Error(`${path}: HTTP ${res.status} without a body`)
+    // A resumed read must be the partial content asked for, from the right byte;
+    // a 200 would start the file again and misalign every row after the break.
+    if (base) {
+      const start = Number(/bytes (\d+)-/.exec(res.headers.get('content-range') ?? '')?.[1])
+      if (res.status !== 206 || start !== base) { void res.body.cancel(); throw new Error(`${path}: resume at byte ${base} answered ${res.status} from ${start}`) }
+    } else if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
     reader = res.body.getReader()
     carry = new Uint8Array(0)
   }
@@ -36,14 +44,20 @@ export async function* lines(path) {
     } catch (err) {
       if (++retries > 20) throw err
       // A connection that closes after the last byte is just the end of the file.
-      const { size } = await head(path)
       if (base + carry.length >= size) break
       console.log(`${path}: connection dropped at byte ${base.toLocaleString()}, resuming (${retries})`)
       await new Promise(r => setTimeout(r, 1000 * retries))
       await open()
       continue
     }
-    if (done) break
+    if (done) {
+      // A stream that ends cleanly before the file does is resumed, not taken as the end.
+      if (base + carry.length >= size) break
+      if (++retries > 20) throw new Error(`${path}: the stream kept ending early, at byte ${(base + carry.length).toLocaleString()} of ${size.toLocaleString()}`)
+      console.log(`${path}: stream ended at byte ${(base + carry.length).toLocaleString()} of ${size.toLocaleString()}, resuming (${retries})`)
+      await open()
+      continue
+    }
     const buf = new Uint8Array(carry.length + value.length)
     buf.set(carry, 0)
     buf.set(value, carry.length)
