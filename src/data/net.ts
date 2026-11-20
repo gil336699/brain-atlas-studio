@@ -44,6 +44,9 @@ const cachePut = (key: string, buf: ArrayBuffer) => withStore<void>('readwrite',
   s.put(buf, key)
   s.transaction.oncomplete = () => done()
 })
+/** Derived data kept by key (such as the atlas label grid), in the same browser store. */
+export const cacheGetBytes = cacheGet
+export const cachePutBytes = cachePut
 export const clearCache = () => withStore<void>('readwrite', undefined, (s, done) => {
   s.clear()
   s.transaction.oncomplete = () => done()

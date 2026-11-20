@@ -1,30 +1,57 @@
-// Brain Atlas Studio: human and mouse striatum sections side by side, from
-// live partial reads of the Allen Brain Cell Atlas, with license and credit
-// on every view and every export.
+// Brain Atlas Studio: a drawing set of the brain's cells and structures, human
+// and mouse, from live reads of the Allen Brain Cell Atlas, with license and
+// credit on every drawing and every export.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { checkIndex, humanBytes, mouseBytes, type DataIndex } from './data/dataIndex'
-import { DATASETS, SECTION_DATASETS, type DatasetId } from './data/licenses'
+import { DATASETS, type DatasetId } from './data/licenses'
 import type { SectionData, Species } from './data/types'
-import { FOCUS_DEFAULT, VIEW_NAMES, type ViewKind } from './export/sheet'
+import type { Mesh } from './geom/surface'
+import { FOCUS_DEFAULT, type ViewKind } from './export/sheet'
 import { DataClient } from './worker/client'
 import { CreditsDialog, ExportDialog, HelpDialog } from './components/Dialogs'
+import { DrawingPicker } from './components/DrawingPicker'
 import { LicenseBadge } from './components/LicenseBadge'
 import { Stage, type PaneLoad } from './components/Stage'
+import { Stage3D } from './components/Stage3D'
+import { StageBuilt } from './components/StageBuilt'
+import { StageLearning, StageSchedule } from './components/StageText'
+import { loadNeuron, NEURON_PAIR, type Neuron } from './data/neurons'
+import { buildDetail, buildLadder, buildNeurons } from './viewsDetail/build'
+import { buildCellMix, buildCircuit } from './viewsDiagram/build'
 import { TooltipLayer } from './components/Tooltip'
 import { storage } from './lib/storage'
+import { DRAWINGS, drawingById, stepDrawing, type DrawingId } from './views/drawings'
+import { DEFAULT_VIEWS, is3D, type Turnable, type View3D } from './views3d/layout'
 
 const IDLE: PaneLoad = { status: 'idle', loaded: 0, total: 0, stage: '' }
-const VIEWS: { key: ViewKind; label: string; tip: string; shortcut: string }[] = [
-  { key: 'pair', label: 'Side by side', tip: 'Each section fitted to its pane', shortcut: '1' },
-  { key: 'scale', label: 'One scale', tip: 'Both sections at the same scale, to compare sizes', shortcut: '2' },
-  { key: 'confidence', label: 'Confidence', tip: 'How sure each cell-type call is', shortcut: '3' },
-]
+const SECTION_VIEW: Partial<Record<DrawingId, ViewKind>> = { 'V-01': 'pair', 'V-02': 'scale', 'V-04': 'confidence' }
+/** Drawings that need the atlas surfaces, or the neuron reconstructions. */
+const needs3d = (id: DrawingId) => is3D(id) || id === 'V-10'
+const needsNeurons = (id: DrawingId) => id === 'V-08' || id === 'V-10'
+/** Drawings that use the current mouse section and human plane. */
+const USES_MOUSE = new Set<DrawingId>(['V-01', 'V-02', 'V-04', 'V-03', 'V-09', 'V-10', 'V-13', 'V-14'])
+const USES_HUMAN = new Set<DrawingId>(['V-01', 'V-02', 'V-04', 'V-09', 'V-13', 'V-14'])
+const fromHash = (): DrawingId => {
+  let id = ''
+  try { id = decodeURIComponent(location.hash.slice(1)) } catch { /* a malformed address opens the first drawing */ }
+  return drawingById(id)?.id ?? 'V-01'
+}
+
+/** The short credit under the title block's badges. */
+function creditLine(id: DrawingId): string {
+  if (id === 'V-05' || id === 'V-06' || id === 'V-07') return 'Mouse atlas: Allen Institute for Brain Science (Wang et al. 2020).'
+  if (id === 'V-08') return 'Neurons: Allen Cell Types Database (Gouwens et al. 2019; Berg et al. 2021).'
+  if (id === 'V-10') return 'Atlas: Allen Institute (Wang et al. 2020). Section: Zhuang lab and Allen Institute (Zhang et al. 2023). Neuron: Allen Cell Types Database.'
+  if (id === 'V-11') return 'After Albin, Young and Penney (1989) and DeLong (1990).'
+  if (id === 'V-17') return 'A guide to the other drawings.'
+  return 'Human: Allen Institute, BICAN HMBA. Mouse: Zhuang lab and Allen Institute (Zhang et al. 2023), names from Yao et al. 2023.'
+}
 
 export default function App() {
   const client = useMemo(() => new DataClient(), [])
   const [index, setIndex] = useState<DataIndex | null>(null)
   const [indexError, setIndexError] = useState<string | null>(null)
-  const [view, setView] = useState<ViewKind>('pair')
+  const [drawing, setDrawing] = useState<DrawingId>(fromHash)
   const [mouseAt, setMouseAt] = useState(0)
   const [mouseShown, setMouseShown] = useState(0)
   const [humanLabel, setHumanLabel] = useState('')
@@ -37,6 +64,22 @@ export default function App() {
   const [bytes, setBytes] = useState(0)
   const [dialog, setDialog] = useState<'credits' | 'export' | 'help' | null>(() => (storage.get('bas.quickstart') ? null : 'help'))
   const [retry, setRetry] = useState({ mouse: 0, human: 0 })
+  // The atlas surfaces load the first time a 3D drawing opens, then stay.
+  const [want3d, setWant3d] = useState(() => needs3d(fromHash()))
+  const [meshes, setMeshes] = useState<Record<string, Mesh> | null>(null)
+  const [meshProg, setMeshProg] = useState<{ loaded: number; total: number; stage: string } | null>(null)
+  const [meshErr, setMeshErr] = useState<string | null>(null)
+  const [meshTry, setMeshTry] = useState(0)
+  // Each turnable drawing keeps its own angle, style and take-apart amount.
+  const [views3d, setViews3d] = useState<Record<Turnable, View3D>>(DEFAULT_VIEWS)
+  const [dragDraft, setDragDraft] = useState(false)
+  const [slideDraft, setSlideDraft] = useState(false)
+  const draft = dragDraft || slideDraft
+  // The neuron reconstructions load the first time a drawing needs them.
+  const [wantNeurons, setWantNeurons] = useState(() => needsNeurons(fromHash()))
+  const [neurons, setNeurons] = useState<{ human: Neuron; mouse: Neuron } | null>(null)
+  const [neuronErr, setNeuronErr] = useState<string | null>(null)
+  const [neuronTry, setNeuronTry] = useState(0)
 
   useEffect(() => {
     fetch('./data-index.json').then(r => { if (!r.ok) throw new Error(`The data index could not be read (${r.status}).`); return r.json() })
@@ -49,6 +92,20 @@ export default function App() {
         setHumanLabel(ix.human.defaultPlane)
       })
       .catch(err => setIndexError(err instanceof Error ? err.message : String(err)))
+  }, [])
+
+  // The address holds the drawing (#V-05), so a link opens it; back and forward work.
+  const pick = useCallback((id: DrawingId) => {
+    setDrawing(id)
+    if (needs3d(id)) setWant3d(true)
+    if (needsNeurons(id)) setWantNeurons(true)
+    if (location.hash !== `#${id}`) history.pushState(null, '', `#${id}`)
+  }, [])
+  useEffect(() => {
+    const onHash = () => { const id = fromHash(); setDrawing(id); if (needs3d(id)) setWant3d(true); if (needsNeurons(id)) setWantNeurons(true) }
+    window.addEventListener('popstate', onHash)
+    window.addEventListener('hashchange', onHash)
+    return () => { window.removeEventListener('popstate', onHash); window.removeEventListener('hashchange', onHash) }
   }, [])
 
   // Load a section whenever its choice changes; cancel the one in flight.
@@ -67,6 +124,22 @@ export default function App() {
       .catch((err: Error) => setErrs(o => ({ ...o, human: { label: humanLabel, message: err.message } })))
     return job.cancel
   }, [client, index, humanLabel, retry.human])
+  useEffect(() => {
+    if (!index || !want3d || meshes) return
+    const job = client.meshes(index, p => setMeshProg(p))
+    job.promise.then(r => { setBytes(b => b + r.bytes); setMeshes(Object.fromEntries(r.meshes.map(m => [m.key, m]))) })
+      .catch((err: Error) => setMeshErr(err.message))
+    return job.cancel
+  }, [client, index, want3d, meshes, meshTry])
+
+  useEffect(() => {
+    if (!wantNeurons || neurons) return
+    const ctrl = new AbortController()
+    Promise.all([loadNeuron(NEURON_PAIR.human, ctrl.signal), loadNeuron(NEURON_PAIR.mouse, ctrl.signal)])
+      .then(([h, m]) => setNeurons({ human: h, mouse: m }))
+      .catch((err: Error) => { if (!ctrl.signal.aborted) setNeuronErr(err.message) })
+    return () => ctrl.abort()
+  }, [wantNeurons, neurons, neuronTry])
 
   const paneLoad = (species: Species, wanted: string | undefined, shown: SectionData | null, total: number): PaneLoad => {
     const e = errs[species]
@@ -81,6 +154,9 @@ export default function App() {
   const humanPlane = index?.human.planes.find(p => p.label === humanLabel)
   const mouseLoad = paneLoad('mouse', mouseLabel, mouse, mouseEntry ? mouseBytes(mouseEntry) : 0)
   const humanLoad = paneLoad('human', humanLabel || undefined, human, humanPlane ? humanBytes(humanPlane) : 0)
+  const meshLoad: PaneLoad = meshErr ? { ...IDLE, status: 'error', message: meshErr }
+    : meshes ? { ...IDLE, status: 'ready' }
+      : { status: 'loading', loaded: meshProg?.loaded ?? 0, total: meshProg?.total ?? (index?.volumes?.ccf.size ?? 0) / 2, stage: meshProg?.stage ?? 'Downloading the atlas volume' }
 
   // Choosing a section clears that pane's old error, so a section that failed
   // once loads afresh when you come back to it.
@@ -104,17 +180,34 @@ export default function App() {
     const t = setTimeout(() => chooseMouse(mouseShown), 350)
     return () => clearTimeout(t)
   }, [mouseShown, mouseAt, chooseMouse])
+  // A short pause after the take-apart slider stops brings back the full drawing.
+  const apart = views3d['V-05'].explode
+  useEffect(() => {
+    if (!slideDraft) return
+    const t = setTimeout(() => setSlideDraft(false), 220)
+    return () => clearTimeout(t)
+  }, [slideDraft, apart])
 
+  const sectionView = SECTION_VIEW[drawing]
+  const turn: Turnable = drawing === 'V-07' ? 'V-07' : 'V-05'
+  const view3d = views3d[turn]
+  const setView3d = (f: (v: View3D) => View3D) => setViews3d(o => ({ ...o, [turn]: f(o[turn]) }))
+  const usesMouse = USES_MOUSE.has(drawing)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (dialog || e.metaKey || e.ctrlKey || e.altKey) return
       const t = e.target as HTMLElement
+      if (t.closest('[data-own-keys]')) return
       if (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'radio')) return
-      // Arrow keys on the view buttons move between views, as radios do.
+      // Arrow keys on radio buttons move between options, as radios do.
       if (t.tagName === 'INPUT' && e.key.startsWith('Arrow')) return
-      if (e.key === '1' || e.key === '2' || e.key === '3') setView(VIEWS[Number(e.key) - 1]!.key)
-      else if (e.key === 'ArrowLeft') step(-1)
-      else if (e.key === 'ArrowRight') step(1)
+      if (e.key === '1') pick('V-01')
+      else if (e.key === '2') pick('V-02')
+      else if (e.key === '3') pick('V-04')
+      else if (e.key === '[') pick(stepDrawing(drawing, -1))
+      else if (e.key === ']') pick(stepDrawing(drawing, 1))
+      else if (e.key === 'ArrowLeft' && usesMouse) step(-1)
+      else if (e.key === 'ArrowRight' && usesMouse) step(1)
       else if (e.key === 'e' || e.key === 'E') setDialog('export')
       else if (e.key === 'c' || e.key === 'C') setDialog('credits')
       else if (e.key === '?') setDialog('help')
@@ -123,42 +216,78 @@ export default function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [dialog, step])
+  }, [dialog, step, pick, drawing, usesMouse])
 
-  const ids: DatasetId[] = [...SECTION_DATASETS.human, ...SECTION_DATASETS.mouse]
-  const v = VIEW_NAMES[view]
-  const sections = index?.mouse.sections ?? []
+  const d = drawingById(drawing)!
+  const sections = useMemo(() => index?.mouse.sections ?? [], [index])
   const closeDialog = useCallback(() => { if (dialog === 'help') storage.set('bas.quickstart', '1'); setDialog(null) }, [dialog])
+  // The atlas position (µm) of the section on show, not the one asked for, so the
+  // key plan never marks one section while drawing another.
+  const shownEntry = mouse ? index?.mouse.sections.find(e => e.label === mouse.label) : undefined
+  const sectionAp = shownEntry && shownEntry.ccfRows > 0 ? shownEntry.z * 1000 : null
+  const nearest = useCallback((ap: number) => {
+    let best = -1, bd = Infinity
+    sections.forEach((s, i) => { if (s.ccfRows > 0) { const dd = Math.abs(s.z * 1000 - ap); if (dd < bd) { bd = dd; best = i } } })
+    return best
+  }, [sections])
+  const onPickAp = useCallback((ap: number) => { const k = nearest(ap); if (k >= 0) chooseMouse(k) }, [nearest, chooseMouse])
+  const nearestLabel = useCallback((ap: number) => { const k = nearest(ap); return k >= 0 ? `Section ${k + 1}` : '' }, [nearest])
+  const onView3d = useCallback((v: Partial<View3D>) => setViews3d(o => ({ ...o, [turn]: { ...o[turn], ...v } })), [turn])
+  const allIds = Object.keys(DATASETS) as DatasetId[]
+  const scaleText = sectionView === 'scale' ? 'One scale for both; see the scale bars' : sectionView ? 'Each pane fitted; see its scale bar'
+    : drawing === 'V-10' ? 'Each frame has its own scale bar' : drawing === 'V-11' || drawing === 'V-13' || drawing === 'V-14' || drawing === 'V-17' ? 'Not to scale' : 'Fitted to the window; see the scale bar'
+  const neuronLoad: PaneLoad = neuronErr ? { ...IDLE, status: 'error', message: neuronErr } : neurons ? { ...IDLE, status: 'ready' } : { status: 'loading', loaded: 0, total: 0, stage: 'Reading two reconstructions from the Allen Cell Types Database' }
+  const sectionsLoad: PaneLoad = humanLoad.status === 'loading' ? humanLoad : mouseLoad
+  const ladderLoad: PaneLoad = meshLoad.status !== 'ready' ? meshLoad : neuronLoad.status !== 'ready' ? neuronLoad : mouseLoad
+  const buildV08 = useMemo(() => (neurons ? (W: number, H: number) => buildNeurons(neurons, W, H) : null), [neurons])
+  const buildV09 = useMemo(() => (human || mouse ? (W: number, H: number) => buildDetail({ human, mouse }, W, H) : null), [human, mouse])
+  const buildV10 = useMemo(() => (meshes || mouse || neurons ? (W: number, H: number, measure: (s: string) => number) => buildLadder(meshes, mouse, neurons?.mouse ?? null, sectionAp, W, H, measure) : null), [meshes, mouse, neurons, sectionAp])
+  const buildV11 = useMemo(() => (W: number, H: number) => buildCircuit('healthy', W, H), [])
+  const buildV13 = useMemo(() => (human || mouse ? (W: number, H: number) => buildCellMix({ human, mouse }, W, H) : null), [human, mouse])
+  const isDefaultAngle = view3d.yaw === DEFAULT_VIEWS[turn].yaw && view3d.pitch === DEFAULT_VIEWS[turn].pitch
 
   return (
     <div className="app">
       <TooltipLayer />
       <header className="topbar">
         <div className="brand"><h1>Brain Atlas Studio</h1><span>Human and mouse brain cells, side by side, live from the Allen Brain Cell Atlas</span></div>
-        <fieldset className="seg" aria-label="View">
-          {VIEWS.map(o => (
-            <label key={o.key} data-tip={o.tip} data-key={o.shortcut}>
-              <input type="radio" name="view" checked={view === o.key} onChange={() => setView(o.key)} />{o.label}
-            </label>
-          ))}
-        </fieldset>
-        <div className="group">
-          <span className="k" id="mouse-k">Mouse section</span>
-          <button className="btn icon" aria-label="Previous mouse section" data-tip="Previous section, toward the front" data-key="←" disabled={!index || mouseShown === 0} onClick={() => step(-1)}>‹</button>
-          <input type="range" aria-labelledby="mouse-k" min={0} max={Math.max(0, sections.length - 1)} value={mouseShown} disabled={!index}
-            aria-valuetext={index ? `Section ${mouseShown + 1} of ${sections.length}` : undefined}
-            data-tip="Drag to move through the brain, from front to back"
-            onChange={e => setMouseShown(Number(e.target.value))}
-            onPointerUp={() => chooseMouse(mouseShown)} onKeyUp={() => chooseMouse(mouseShown)} />
-          <button className="btn icon" aria-label="Next mouse section" data-tip="Next section, toward the back" data-key="→" disabled={!index || mouseShown >= sections.length - 1} onClick={() => step(1)}>›</button>
-          <span className="count" aria-live="polite">{index ? `${mouseShown + 1} of ${sections.length}` : '…'}</span>
-        </div>
-        <div className="group">
-          <label className="k" htmlFor="plane">Human plane</label>
-          <select id="plane" value={humanLabel} disabled={!index} onChange={e => chooseHuman(e.target.value)} data-tip="One level within a 4 mm slab of one donor's right hemisphere, through the basal ganglia. Each slab has two or three planes">
-            {index?.human.planes.map(p => <option key={p.label} value={p.label}>{p.label.replace('H22.30.001.', '')} ({(p.rows / 1000).toFixed(0)}k cells, {(humanBytes(p) / 1e6).toFixed(0)} MB)</option>)}
-          </select>
-        </div>
+        <DrawingPicker current={drawing} onPick={pick} />
+        {usesMouse && (
+          <div className="group">
+            <span className="k" id="mouse-k">Mouse section</span>
+            <button className="btn icon" aria-label="Previous mouse section" data-tip="Previous section, toward the front" data-key="←" disabled={!index || mouseShown === 0} onClick={() => step(-1)}>‹</button>
+            <input type="range" aria-labelledby="mouse-k" min={0} max={Math.max(0, sections.length - 1)} value={mouseShown} disabled={!index}
+              aria-valuetext={index ? `Section ${mouseShown + 1} of ${sections.length}` : undefined}
+              data-tip="Drag to move through the brain, from front to back"
+              onChange={e => setMouseShown(Number(e.target.value))}
+              onPointerUp={() => chooseMouse(mouseShown)} onKeyUp={() => chooseMouse(mouseShown)} />
+            <button className="btn icon" aria-label="Next mouse section" data-tip="Next section, toward the back" data-key="→" disabled={!index || mouseShown >= sections.length - 1} onClick={() => step(1)}>›</button>
+            <span className="count" aria-live="polite">{index ? `${mouseShown + 1} of ${sections.length}` : '…'}</span>
+          </div>
+        )}
+        {USES_HUMAN.has(drawing) && (
+          <div className="group">
+            <label className="k" htmlFor="plane">Human plane</label>
+            <select id="plane" value={humanLabel} disabled={!index} onChange={e => chooseHuman(e.target.value)} data-tip="One level within a 4 mm slab of one donor's right hemisphere, through the basal ganglia. Each slab has two or three planes">
+              {index?.human.planes.map(p => <option key={p.label} value={p.label}>{p.label.replace('H22.30.001.', '')} ({(p.rows / 1000).toFixed(0)}k cells, {(humanBytes(p) / 1e6).toFixed(0)} MB)</option>)}
+            </select>
+          </div>
+        )}
+        {(drawing === 'V-05' || drawing === 'V-07') && (
+          <div className="group">
+            <fieldset className="seg" aria-label="Drawing style">
+              <label data-tip="Local colour and soft shade, with outlines"><input type="radio" name="style3d" checked={view3d.style === 'shaded'} onChange={() => setView3d(v => ({ ...v, style: 'shaded' }))} />Shaded</label>
+              <label data-tip="Lines only, like a pen plotter: section lines and outlines with hidden lines removed"><input type="radio" name="style3d" checked={view3d.style === 'lines'} onChange={() => setView3d(v => ({ ...v, style: 'lines' }))} />Line art</label>
+            </fieldset>
+            {drawing === 'V-05' && <>
+              <label className="k" htmlFor="explode">Take apart</label>
+              <input id="explode" type="range" min={0} max={100} value={Math.round(view3d.explode * 100)} data-tip="Slide to take the parts apart or put them back"
+                aria-valuetext={`${Math.round(view3d.explode * 100)} % apart`}
+                onChange={e => { setSlideDraft(true); setView3d(v => ({ ...v, explode: Number(e.target.value) / 100 })) }} />
+            </>}
+            <button className="btn" disabled={isDefaultAngle} data-tip={isDefaultAngle ? 'The view is at its starting angle' : 'Turn back to the starting angle'} onClick={() => setView3d(v => ({ ...v, yaw: DEFAULT_VIEWS[turn].yaw, pitch: DEFAULT_VIEWS[turn].pitch }))}>Reset view</button>
+          </div>
+        )}
         <div className="actions">
           <button className="btn primary" onClick={() => setDialog('export')} data-tip="Save an A3 sheet with a title block" data-key="E">Export</button>
           <button className="btn" onClick={() => setDialog('credits')} data-tip="Licenses, credits and how the data arrives" data-key="C">Credits</button>
@@ -168,25 +297,40 @@ export default function App() {
 
       {indexError
         ? <main className="stage" style={{ display: 'grid', placeItems: 'center', color: '#8A1C14' }}><p role="alert">{indexError}</p></main>
-        : <Stage view={view} human={human} mouse={mouse} humanLoad={humanLoad} mouseLoad={mouseLoad} focus={FOCUS_DEFAULT}
-            onCredits={() => setDialog('credits')} onRetry={(s: Species) => { setErrs(o => ({ ...o, [s]: null })); setRetry(r => ({ ...r, [s]: r[s] + 1 })) }} />}
+        : sectionView
+          ? <Stage view={sectionView} human={human} mouse={mouse} humanLoad={humanLoad} mouseLoad={mouseLoad} focus={FOCUS_DEFAULT}
+              onCredits={() => setDialog('credits')} onRetry={(s: Species) => { setErrs(o => ({ ...o, [s]: null })); setRetry(r => ({ ...r, [s]: r[s] + 1 })) }} />
+          : is3D(drawing)
+            ? <Stage3D drawing={drawing} meshes={meshes} load={meshLoad} onRetry={() => { setMeshErr(null); setMeshTry(t => t + 1) }}
+                view={view3d} onView={onView3d} draft={draft} onDraft={setDragDraft}
+                datasets={d.datasets} onCredits={() => setDialog('credits')}
+                section={mouse} sectionAp={sectionAp} sectionLoad={mouseLoad} onPickAp={onPickAp} nearestLabel={nearestLabel} />
+            : drawing === 'V-08' ? <StageBuilt title="Neurons at one scale" subtitle="An upper-layer pyramidal neuron from each species, from the Allen Cell Types Database, set upright, on one ground line. Axons are left out" datasets={d.datasets} onCredits={() => setDialog('credits')} load={neuronLoad} loadingWhat="the neurons" onRetry={() => { setNeuronErr(null); setNeuronTry(t => t + 1) }} build={buildV08} tall={1.3} />
+            : drawing === 'V-09' ? <StageBuilt title="Detail callout" subtitle="The same 0.3 × 0.3 mm window called out of the human and mouse striatum, at one scale" datasets={d.datasets} onCredits={() => setDialog('credits')} load={sectionsLoad} loadingWhat="the sections" onRetry={() => setRetry(r => ({ human: r.human + 1, mouse: r.mouse + 1 }))} build={buildV09} tall={1.6} />
+            : drawing === 'V-10' ? <StageBuilt title="Scale ladder" subtitle="From the whole mouse brain to one neuron, in four steps; each step is magnified by the factor on its arrow" datasets={d.datasets} onCredits={() => setDialog('credits')} load={ladderLoad} loadingWhat="the ladder" onRetry={() => { setMeshErr(null); setMeshTry(t => t + 1); setNeuronErr(null); setNeuronTry(t => t + 1) }} build={buildV10} tall={4.6} />
+            : drawing === 'V-11' ? <StageBuilt title="The basal ganglia loop" subtitle="Direct, indirect and hyperdirect paths, as the classic rate model draws them" datasets={d.datasets} onCredits={() => setDialog('credits')} load={IDLE} loadingWhat="the diagram" onRetry={() => {}} build={buildV11} tall={0.8} />
+            : drawing === 'V-13' ? <StageBuilt title="Cell mix by species" subtitle="The cell types of the striatum in the current human plane and mouse section" datasets={d.datasets} onCredits={() => setDialog('credits')} load={sectionsLoad} loadingWhat="the sections" onRetry={() => setRetry(r => ({ human: r.human + 1, mouse: r.mouse + 1 }))} build={buildV13} tall={2.6} />
+            : drawing === 'V-14' ? <StageSchedule human={human} mouse={mouse} load={sectionsLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} />
+            : drawing === 'V-17' ? <StageLearning onOpen={pick} available={id => !!drawingById(id)} />
+            : null}
 
       <footer className="titleblock">
-        <div><span className="tb-k">Drawing</span><b>{v.id}</b> {v.name}</div>
-        <div><span className="tb-k">Scale</span>{view === 'scale' ? 'One scale for both; see the scale bars' : 'Each pane fitted; see its scale bar'}</div>
+        <div><span className="tb-k">Drawing</span><b>{d.id}</b> {d.name}</div>
+        <div><span className="tb-k">Scale</span>{scaleText}</div>
         <div>
           <span className="tb-k">Data and license</span>
-          <div className="tb-badges">{ids.map(id => (
+          {!d.datasets.length && <div className="tb-credit">No data: a diagram of the textbook model.</div>}
+          <div className="tb-badges">{d.datasets.map(id => (
             <span key={id} className="tb-item"><LicenseBadge kind={DATASETS[id].license} tip={`${DATASETS[id].title}. ${DATASETS[id].licenseNote}`} onClick={() => setDialog('credits')} /> {DATASETS[id].short}</span>
           ))}</div>
-          <div className="tb-credit">Human: Allen Institute, BICAN HMBA. Mouse: Zhuang lab and Allen Institute (Zhang et al. 2023), names from Yao et al. 2023.</div>
+          <div className="tb-credit">{creditLine(drawing)}</div>
         </div>
       </footer>
 
-      {dialog === 'credits' && <CreditsDialog ids={ids} bytes={bytes} onClear={() => client.clearCache()} onClose={closeDialog}
+      {dialog === 'credits' && <CreditsDialog ids={allIds} bytes={bytes} onClear={() => client.clearCache()} onClose={closeDialog}
         counts={index ? { planes: index.human.planes.length, sections: index.mouse.sections.length, unregistered: index.mouse.sections.filter(s => !s.ccfRows).length } : null} />}
-      {dialog === 'export' && <ExportDialog view={view} sections={[human, mouse]} focus={FOCUS_DEFAULT} onClose={closeDialog} />}
-      {dialog === 'help' && <HelpDialog onClose={closeDialog} />}
+      {dialog === 'export' && <ExportDialog drawing={drawing} sections={[human, mouse]} focus={FOCUS_DEFAULT} meshes={meshes} view3d={view3d} mouse={mouse} human={human} neurons={neurons} sectionAp={sectionAp} onClose={closeDialog} />}
+      {dialog === 'help' && <HelpDialog drawings={DRAWINGS} onClose={closeDialog} />}
     </div>
   )
 }

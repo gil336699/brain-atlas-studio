@@ -148,7 +148,16 @@ const approxMeasure = (s: string) => s.length * 6.4
 /** Leader-line tags placed beside the drawing, wrapped to fit, never overlapping. */
 export function placeTags(d: SectionData, T: Transform, colX: number, side: 'left' | 'right', top: number, bottom: number,
   maxW = Infinity, measure: (s: string) => number = approxMeasure, lineH = 13) {
-  const items = d.tags.map(t => ({ text: t.text, lines: wrapLabel(t.text, maxW, measure), ax: X(T, t.x), ay: Y(T, t.y), ly: Y(T, t.y) }))
+  return columnLabels(d.tags.map(t => ({ text: t.text, ax: X(T, t.x), ay: Y(T, t.y) })), colX, side, top, bottom, maxW, measure, lineH)
+}
+/**
+ * Labels in a column beside a drawing: each wrapped to fit, kept in the order
+ * of its anchor from top to bottom, pushed apart so none overlap, and kept
+ * between `top` and `bottom`. Shared by the sections and the 3D views.
+ */
+export function columnLabels(anchors: { text: string; ax: number; ay: number }[], colX: number, side: 'left' | 'right', top: number, bottom: number,
+  maxW = Infinity, measure: (s: string) => number = approxMeasure, lineH = 13) {
+  const items = anchors.map(t => ({ text: t.text, lines: wrapLabel(t.text, maxW, measure), ax: t.ax, ay: t.ay, ly: t.ay }))
   items.sort((a, b) => a.ay - b.ay)
   const gap = lineH + 4
   const height = (it: { lines: string[] }) => gap + (it.lines.length - 1) * lineH

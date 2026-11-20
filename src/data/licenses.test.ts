@@ -7,7 +7,7 @@ describe('license registry', () => {
       for (const id of ids) {
         const d = DATASETS[id]
         expect(d, id).toBeDefined()
-        for (const key of ['title', 'release', 'licenseLabel', 'licenseNote', 'credit', 'citation', 'source'] as const) {
+        for (const key of ['title', 'release', 'licenseLabel', 'licenseNote', 'credit', 'citation', 'cite', 'source'] as const) {
           expect(d[key].trim().length, `${id}.${key}`).toBeGreaterThan(0)
         }
         expect(d.source.startsWith('https://'), `${id}.source`).toBe(true)

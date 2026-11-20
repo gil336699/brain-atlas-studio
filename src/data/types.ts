@@ -30,6 +30,8 @@ export interface SectionData {
   midline: number | null
   /** Cells per group inside the striatum, for the cell-mix numbers. */
   composition: number[]
+  /** 1 for each cell in the striatum (mouse: caudoputamen and accumbens; human: the published striatum outline). */
+  striatal?: Uint8Array
   datasets: DatasetId[]
   bytes: number
   fromCache: boolean

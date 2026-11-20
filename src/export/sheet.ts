@@ -21,14 +21,14 @@ export const VIEW_NAMES: Record<ViewKind, { id: string; name: string }> = {
 export const SHEET = { w: 420, h: 297, margin: 12, titleH: 40 }
 /** The label column at each pane's right edge, in sheet mm; drawings stay clear of it. */
 export const LABEL_COL = 36
-const MAGS = [0.5, 1, 2, 2.5, 4, 5, 10, 20, 25, 50]
+export const MAGS = [0.5, 1, 2, 2.5, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500]
 /** Paper px per paper mm, used to keep stipple density the same as on screen. */
 const PX_PER_MM = 96 / 25.4
 
 export interface SheetPane { section: SectionData; mag: number; T: Transform; rect: { x: number; y: number; w: number; h: number }; heading: string }
 export interface SheetLayout { view: ViewKind; panes: SheetPane[]; date: string; focus: GroupKey[] }
 
-function bestMag(section: SectionData, w: number, h: number, cap = Infinity): number {
+export function bestMag(section: SectionData, w: number, h: number, cap = Infinity): number {
   const bw = section.bbox[2] - section.bbox[0], bh = section.bbox[3] - section.bbox[1]
   let best = MAGS[0]!
   for (const m of MAGS) if (bw * m <= w && bh * m <= h && m <= cap) best = m
@@ -71,52 +71,19 @@ export function titleRows(layout: SheetLayout): [string, string][] {
     ['Drawing', `${v.id} ${v.name}`],
     ['Scale', layout.panes.map(p => `${p.section.species === 'mouse' ? 'Mouse' : 'Human'} ${magLabel(p.mag)}`).join('; ')],
     ['Date', layout.date],
-    ...ids.map(id => [DATASETS[id].licenseLabel, `${DATASETS[id].title}, release ${DATASETS[id].release}. ${DATASETS[id].credit}.`] as [string, string]),
+    ...datasetRows(ids),
   ]
 }
+/** One title block row per dataset: license, then title, release and credit. */
+export const datasetRows = (ids: DatasetId[]): [string, string][] => ids.map(id => [DATASETS[id].licenseLabel, `${DATASETS[id].title}, release ${DATASETS[id].release}. ${DATASETS[id].credit}. Cite: ${DATASETS[id].cite}.`])
 
 export function sheetSVG(layout: SheetLayout): string {
-  const { w, h, margin, titleH } = SHEET
+  const { w, h } = SHEET
   const parts: string[] = []
-  const k = PX_PER_MM
   for (const pane of layout.panes) {
     const sp = pane.section.species, d = pane.section, T = pane.T
-    // Thin the stipple for the paper scale exactly as the screen does.
-    const Tpx: Transform = { s: T.s * k, ox: 0, oy: 0 }
-    const { focusIdx, keep } = cellPlan(d, Tpx, { focus: layout.focus, minConf: d.species === 'human' ? 50 : 0, dpr: 1 })
     const conf = layout.view === 'confidence'
-    // The confidence map is denser than the cell map, on screen and on paper.
-    const confShare = thinShare(d, Tpx, 0.16)
-    const kept = conf ? (i: number) => keepCell(i, confShare) : keep
-    for (let gi = 0; gi < GROUPS.length; gi++) {
-      const key = GROUPS[gi]!.key, focusAt = focusIdx.indexOf(gi)
-      const out: string[] = []
-      for (let i = 0; i < d.n; i++) {
-        if (d.group[i] !== gi || (!conf && d.species === 'human' && d.conf[i]! < 50) || !kept(i)) continue
-        const x = T.ox + d.x[i]! * T.s, y = T.oy + d.y[i]! * T.s
-        if (conf) {
-          const c = d.conf[i]!
-          const band = CONF_BANDS.find(([min]) => c >= min)
-          if (!band) out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="0.4" fill="${ACCENT}"/>`)
-          else out.push(`<rect x="${f(x - 0.17)}" y="${f(y - 0.17)}" width="0.34" height="0.34" fill="${band[1]}"/>`)
-        } else if (focusAt === 0) out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(FOCUS[0].r / k)}" fill="${FOCUS[0].color}"/>`)
-        else if (focusAt === 1) out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(FOCUS[1].r / k)}" fill="none" stroke="${FOCUS[1].color}" stroke-width="${f(FOCUS[1].lw / k)}"/>`)
-        else out.push(`<rect x="${f(x - 0.12)}" y="${f(y - 0.12)}" width="0.24" height="0.24" fill="${CONTEXT[key]}"/>`)
-      }
-      if (out.length) parts.push(`<g id="${sp}-cells-${key}">${out.join('')}</g>`)
-    }
-    const lineParts: string[] = []
-    for (const cls of LINE_ORDER) {
-      const st = LINE_STYLE[cls]
-      const dd = d.lines.filter(L => L.cls === cls).map(L => {
-        let s = `M${f(T.ox + L.pts[0]! * T.s)} ${f(T.oy + L.pts[1]! * T.s)}`
-        for (let q = 2; q < L.pts.length; q += 2) s += `L${f(T.ox + L.pts[q]! * T.s)} ${f(T.oy + L.pts[q + 1]! * T.s)}`
-        return s + (L.closed ? 'Z' : '')
-      }).join('')
-      if (dd) lineParts.push(`<path d="${dd}" fill="none" stroke="${st.color}" stroke-width="${ISO_MM[st.pen]}" stroke-linejoin="round" stroke-linecap="round" data-class="${cls}"/>`)
-    }
-    if (d.midline !== null) lineParts.push(`<path d="M${f(T.ox + d.midline * T.s)} ${f(T.oy + d.bbox[1] * T.s - 3)}V${f(T.oy + d.bbox[3] * T.s + 3)}" stroke="${INK}" stroke-width="${ISO_MM[1]}" stroke-dasharray="3 1 0.5 1" data-class="midline"/>`)
-    parts.push(`<g id="${sp}-region-lines">${lineParts.join('')}</g>`)
+    parts.push(...sectionGroupsSVG(d, T, layout.focus, conf))
     // Labels in a 34 mm column at the pane's right edge, wrapped to fit (2.8 mm
     // type). The confidence sheet has no labels; it says what the score is.
     const placed = conf ? [] : placeTags(d, T, pane.rect.x + pane.rect.w - 34, 'right', pane.rect.y + 4, pane.rect.y + pane.rect.h - 4, 33, s => s.length * 1.45, 3.4)
@@ -130,8 +97,58 @@ export function sheetSVG(layout: SheetLayout): string {
     parts.push(`<g id="${sp}-scale-bar" font-family="Helvetica, Arial, sans-serif" font-size="2.6" fill="${INK}">${quarters}<rect x="${f(bx)}" y="${f(by - 1)}" width="${f(bw)}" height="2" fill="none" stroke="${INK}" stroke-width="0.18"/><text x="${f(bx)}" y="${f(by + 5)}" text-anchor="middle">0</text><text x="${f(bx + bw)}" y="${f(by + 5)}" text-anchor="middle">${lengthLabel(L)}</text><text x="${f(bx + bw + 8)}" y="${f(by + 1)}">Scale ${magLabel(pane.mag)}</text></g>`)
   }
   parts.push(keySVG(layout))
+  parts.push(titleBlockSVG(titleRows(layout)))
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">\n<title>Brain Atlas Studio ${VIEW_NAMES[layout.view].id}</title>\n<rect id="paper" width="${w}" height="${h}" fill="#FFFFFF"/>\n${parts.join('\n')}\n</svg>\n`
+}
+
+/** One section's cells (one group per cell group) and region lines as SVG, with T mapping section mm to sheet mm. */
+export function sectionGroupsSVG(d: SectionData, T: Transform, focus: GroupKey[], conf: boolean, prefix: string = d.species): string[] {
+  const parts: string[] = []
+  const sp = prefix
+  const k = PX_PER_MM
+  // Thin the stipple for the paper scale exactly as the screen does.
+  const Tpx: Transform = { s: T.s * k, ox: 0, oy: 0 }
+  const { focusIdx, keep } = cellPlan(d, Tpx, { focus: focus, minConf: d.species === 'human' ? 50 : 0, dpr: 1 })
+  // The confidence map is denser than the cell map, on screen and on paper.
+  const confShare = thinShare(d, Tpx, 0.16)
+  const kept = conf ? (i: number) => keepCell(i, confShare) : keep
+  for (let gi = 0; gi < GROUPS.length; gi++) {
+    const key = GROUPS[gi]!.key, focusAt = focusIdx.indexOf(gi)
+    const out: string[] = []
+    for (let i = 0; i < d.n; i++) {
+      if (d.group[i] !== gi || (!conf && d.species === 'human' && d.conf[i]! < 50) || !kept(i)) continue
+      const x = T.ox + d.x[i]! * T.s, y = T.oy + d.y[i]! * T.s
+      if (conf) {
+        const c = d.conf[i]!
+        const band = CONF_BANDS.find(([min]) => c >= min)
+        if (!band) out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="0.4" fill="${ACCENT}"/>`)
+        else out.push(`<rect x="${f(x - 0.17)}" y="${f(y - 0.17)}" width="0.34" height="0.34" fill="${band[1]}"/>`)
+      } else if (focusAt === 0) out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(FOCUS[0].r / k)}" fill="${FOCUS[0].color}"/>`)
+      else if (focusAt === 1) out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(FOCUS[1].r / k)}" fill="none" stroke="${FOCUS[1].color}" stroke-width="${f(FOCUS[1].lw / k)}"/>`)
+      else out.push(`<rect x="${f(x - 0.12)}" y="${f(y - 0.12)}" width="0.24" height="0.24" fill="${CONTEXT[key]}"/>`)
+    }
+    if (out.length) parts.push(`<g id="${sp}-cells-${key}">${out.join('')}</g>`)
+  }
+  const lineParts: string[] = []
+  for (const cls of LINE_ORDER) {
+    const st = LINE_STYLE[cls]
+    const dd = d.lines.filter(L => L.cls === cls).map(L => {
+      let s = `M${f(T.ox + L.pts[0]! * T.s)} ${f(T.oy + L.pts[1]! * T.s)}`
+      for (let q = 2; q < L.pts.length; q += 2) s += `L${f(T.ox + L.pts[q]! * T.s)} ${f(T.oy + L.pts[q + 1]! * T.s)}`
+      return s + (L.closed ? 'Z' : '')
+    }).join('')
+    if (dd) lineParts.push(`<path d="${dd}" fill="none" stroke="${st.color}" stroke-width="${ISO_MM[st.pen]}" stroke-linejoin="round" stroke-linecap="round" data-class="${cls}"/>`)
+  }
+  if (d.midline !== null) lineParts.push(`<path d="M${f(T.ox + d.midline * T.s)} ${f(T.oy + d.bbox[1] * T.s - 3)}V${f(T.oy + d.bbox[3] * T.s + 3)}" stroke="${INK}" stroke-width="${ISO_MM[1]}" stroke-dasharray="3 1 0.5 1" data-class="midline"/>`)
+  parts.push(`<g id="${sp}-region-lines">${lineParts.join('')}</g>`)
+  return parts
+}
+
+/** The title block: project, drawing, scale and date at the left; one row per dataset (license, title, release, credit) at the right. */
+export function titleBlockSVG(rows: [string, string][]): string {
   // Title block: a ruled strip across the bottom of the sheet.
-  const ty = h - margin - titleH, rows = titleRows(layout)
+  const { w, h, margin, titleH } = SHEET
+  const ty = h - margin - titleH
   const tb: string[] = [`<rect x="${margin}" y="${f(ty)}" width="${w - 2 * margin}" height="${titleH}" fill="none" stroke="${INK}" stroke-width="0.35"/>`]
   const colW = (w - 2 * margin) / 3
   const dataRows = Math.max(1, rows.length - 4)
@@ -146,8 +163,7 @@ export function sheetSVG(layout: SheetLayout): string {
     tb.push(`<text x="${f(x)}" y="${f(y)}" font-size="2.2"${strong ? ' font-weight="700"' : ''} fill="${strong ? INK : SUB}">${esc(key)}</text><text x="${f(x + (col ? 30 : 20))}" y="${f(y)}" font-size="${size}">${esc(val)}</text>`)
   })
   tb.push(`<line x1="${f(margin + colW)}" y1="${f(ty)}" x2="${f(margin + colW)}" y2="${f(ty + titleH)}" stroke="${INK}" stroke-width="0.25"/>`)
-  parts.push(`<g id="title-block" font-family="Helvetica, Arial, sans-serif" fill="${INK}">${tb.join('')}</g>`)
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">\n<title>Brain Atlas Studio ${VIEW_NAMES[layout.view].id}</title>\n<rect id="paper" width="${w}" height="${h}" fill="#FFFFFF"/>\n${parts.join('\n')}\n</svg>\n`
+  return `<g id="title-block" font-family="Helvetica, Arial, sans-serif" fill="${INK}">${tb.join('')}</g>`
 }
 
 /** Note type on the sheet, in mm: size, line step and a generous width per character. */

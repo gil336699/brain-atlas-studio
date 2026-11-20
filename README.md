@@ -1,6 +1,6 @@
 # Brain Atlas Studio
 
-Brain Atlas Studio is a browser app that shows human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels from the published outlines and the Allen mouse brain atlas. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas: the app reads only the rows of the section you look at, and every view and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
+Brain Atlas Studio is a browser app that documents the brain the way an architect documents a building: as a set of drawings. Its sections show human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels. Its 3D drawings show the mouse basal ganglia as an exploded axonometric, a plan with elevations, a see-through view and a key plan, built in your browser from the Allen mouse brain atlas and drawn as technical line drawings with pastel local colour. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas, and every drawing and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
 
 **Use it online:** https://gil336699.github.io/brain-atlas-studio/
 
@@ -23,8 +23,8 @@ Every push to `main` is built and published to GitHub Pages by `.github/workflow
 
 ## Layout
 
-- **Top bar.** The view (side by side, one scale, confidence), the mouse section slider with its previous and next buttons, the human plane, and Export, Credits and **?** for help.
-- **Stage.** Two white panes on one sheet: human on the left, mouse on the right. Each pane has a heading (what the section is, where it sits, how many cells), a license badge for its data, labels with leader lines, and a graphic scale bar. The key sits at the bottom right.
+- **Top bar.** The drawing picker (the set's sheet index, by group), the controls of the current drawing (the mouse section slider, the human plane, or for 3D drawings the style, the take-apart slider and Reset view), and Export, Credits and **?** for help.
+- **Stage.** The drawing on white paper. Sections show two panes, human on the left and mouse on the right, each with a heading, a license badge, labels with leader lines and a graphic scale bar. 3D drawings fill the stage, with labels or numbered keynotes and a key.
 - **Title block.** Along the bottom, as on a drawing set: the drawing number and name, the scale, and every dataset with its license badge and credit.
 
 On a window under about 640 px wide the panes stack, human above mouse, and the key gets its own row. Below 520 px per pane the labels are left off, so the drawing keeps its size.
@@ -35,10 +35,11 @@ Every control describes itself, with its shortcut, when you hover over it or Tab
 
 ## Workflow
 
-1. **Pick a view.** Side by side fits each section to its pane. One scale draws both at the same scale, so you see that the human striatum is many times larger. Confidence shades every cell by how well its cell type is supported.
+1. **Pick a drawing** with the picker, or step through the set with **[** and **]**. Side by side (V-01) fits each section to its pane. One scale (V-02) draws both at the same scale, so you see that the human striatum is many times larger. Confidence (V-04) shades every cell by its cell-type score.
 2. **Move through the mouse brain.** Drag the slider, or press ← and →, from the front of the brain to the back. The heading gives the section's atlas position (CCF AP) and an approximate bregma position.
 3. **Pick a human plane.** Each plane is one level within a 4 mm slab of one donor's right hemisphere. The list shows each plane's cells and download size.
-4. **Export a sheet.** Press **E**, pick SVG or PNG, and download. The sheet carries the view, the key, the scale bars at a standard magnification, and a title block with every license and credit.
+4. **See it in 3D.** The key plan (V-03) marks where the mouse section sits in the brain; drag along the brain to pick another section. The exploded axonometric (V-05) takes the basal ganglia apart, numbered, with each part's volume measured from the model; slide **Take apart** to put them back. The plan and elevations (V-06) show the brain and striatum in third-angle projection, with the striatum's hidden lines dashed. The see-through view (V-07) shows every part inside the brain. Drag V-05 and V-07 to turn them, and switch between **Shaded** and **Line art**.
+5. **Export a sheet.** Press **E**, pick SVG or PNG, and download. The sheet carries the drawing, its key, scale bars at a standard magnification, and a title block with every license and credit.
 
 ### Working with Illustrator
 
@@ -53,6 +54,17 @@ The SVG is an A3 landscape sheet at real millimetres. Each element is a named gr
 | Side by side | V-01 | Each section fitted to its pane, canonical D1 spiny neurons as red dots and D2 as red rings, all other cells as small grey stipple |
 | One scale | V-02 | Both sections at the same scale |
 | Confidence | V-04 | Every cell shaded by its cell-type score in four grey steps, darker for higher scores; cells scoring below 0.70 get a red dot |
+| Key plan with section marks | V-03 | Side elevation of the mouse brain from the left with the current section marked A, and the section beside it |
+| Exploded axonometric | V-05 | Caudoputamen and accumbens, external and internal pallidum, subthalamic nucleus and both parts of the nigra, taken apart along one direction, numbered, with a key giving each part's volume |
+| Plan, elevations and hidden parts | V-06 | Plan from above over a side elevation from the left, with an end elevation from the nose, at one scale; the striatum hidden inside is dashed |
+| See-through view | V-07 | The basal ganglia and thalamus inside a see-through brain, from the midline side |
+| Neurons at one scale | V-08 | A human and a mouse upper-layer pyramidal neuron, upright on one ground line, with their heights |
+| Detail callout | V-09 | The same 0.3 × 0.3 mm window in the human and mouse striatum, cells as 10 µm discs |
+| Scale ladder | V-10 | Whole brain, section, neighbourhood and one neuron, each step labelled with its magnification |
+| Circuit diagram | V-11 | The basal ganglia loop as the classic rate model draws it |
+| Cell mix by species | V-13 | Unit charts of the striatum's cell types, each square 1 % |
+| Taxonomy schedule | V-14 | Every cell type in the striatum, with counts and shares |
+| Learning path | V-17 | A guided route through the drawings |
 
 ### Data
 
@@ -64,6 +76,8 @@ The SVG is an A3 landscape sheet at real millimetres. Each element is a named gr
 | Mouse cell regions | Zhuang-ABCA-1 registration to the Allen CCF, 2023-08-30 | CC BY 4.0 |
 | Mouse cell-type names | Whole mouse brain taxonomy, 2023-12-15 | CC BY-NC 4.0 |
 | Mouse region names | Allen Mouse Brain Common Coordinate Framework, 2023-06-30 | Allen Institute terms of use (non-commercial, with citation) |
+| Mouse atlas shapes (3D) | Allen CCF annotation volume, 10 µm, 2023-06-30 | Allen Institute terms of use (non-commercial, with citation) |
+| Neuron shapes | Allen Cell Types Database, read live from its API | Allen Institute terms of use (non-commercial, with citation) |
 
 Each license was checked against the dataset's own page in the Allen Brain Cell Atlas documentation. The two non-commercial licenses carry a "!" mark on their badges.
 
@@ -81,17 +95,22 @@ Each license was checked against the dataset's own page in the Allen Brain Cell 
 
 | Control | What it does |
 | --- | --- |
-| Side by side, One scale, Confidence | Switch the view |
+| Drawing picker | Pick any drawing; the list is grouped like a sheet index |
 | Mouse section slider, ‹ and › | Move front to back through 147 mouse sections; the section loads when you let go, or after a short pause |
 | Human plane | Pick one of 19 human planes; each shows its cells and download size |
 | Export | Open the export dialog: SVG (vector) or PNG (150 dpi) |
 | Credits | Datasets, licenses, credits, citations and sources; clear the downloaded data |
+| Shaded, Line art (V-05, V-07) | Pastel local colour with soft shade, or lines only with hidden lines removed |
+| Take apart (V-05) | Slide to take the parts apart or put them back |
+| Drag (V-05, V-07) | Turn the model; Reset view returns to the starting angle |
+| Drag along the brain (V-03) | Pick the mouse section at that position |
 | License badges | Each opens the credits |
 
 ## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
+| [ ] | Previous or next drawing |
 | 1, 2, 3 | Side by side, one scale, confidence |
 | ← → | Previous or next mouse section |
 | E | Export sheet |
@@ -102,6 +121,8 @@ Each license was checked against the dataset's own page in the Allen Brain Cell 
 ## How it works
 
 `scripts/build-index.mjs` streams the atlas's large cell tables once and records, for each mouse section and human plane, the byte range of its rows, plus each file's size and ETag. That index ships with the app. When you open a section, a Web Worker fetches just those ranges with HTTP range requests, checks the ETag (if the source file has changed, the app says so rather than read the wrong rows), parses the CSV rows straight from bytes into typed arrays, and caches the bytes in IndexedDB.
+
+The 3D drawings start from the Allen mouse atlas's annotation volume, a 27.5 MB gzip file of 1.2 billion labelled voxels at 10 µm. The worker streams it, unpacks it on the fly, keeps every 4th voxel of one hemisphere (the first half of the file, so it stops reading there), and builds each structure's surface with surface nets on a field that keeps each structure's true volume, then smooths it without shrinking it (Taubin). The drawings use an orthographic camera and a software depth buffer: hidden-line removal as on a technical drawing, soft shade after David Goodsell's Illustrate (shade only where one part sits in front of another), and line art after Michael Fogleman's ln (lines are chopped finely and kept only where nothing hides them). The surfaces are kept in the browser.
 
 Mouse region lines are traced from the cells themselves: each cell's atlas region is splatted onto a 25 µm grid, the gaps between cells are filled, speckle is smoothed, and the boundaries between regions are traced and simplified. Human outlines are the published region outlines. Labels sit at the point deepest inside each region, so a curved region such as the tail of the caudoputamen is labelled on itself. When a view has more cells than room, every group is thinned by the same share, so relative density stays true.
 
@@ -117,10 +138,15 @@ The limits of this approach, honestly: the mouse region lines are as good as the
 | Human planes | 10 to 222 MB each; CX.21.Plane.05 (11 MB) 3.7 s, CX.20.Plane.01 (46 MB) 7.8 s on first load |
 | SVG export | 1.4 to 3.1 MB, under 0.2 s |
 | PNG export (150 dpi) | 1.2 to 1.5 MB, about 1.1 s |
+| First 3D drawing | About 14 MB of the atlas volume, 7 to 8 s, once |
+| 3D drawings after that | Under 1 s; line art about 0.7 s |
+| 3D sheet export | SVG 0.2 to 1 MB, PNG 0.3 to 0.7 MB |
 
 - One donor and one animal. The human planes are the right hemisphere of one donor; the mouse sections are one animal (Zhuang-ABCA-1).
 - 18 mouse sections at the front and back (001–009 and 142–150) have no atlas registration, so they show the tissue outline only, with no regions or position.
-- No zoom or pan yet; labels are left off on narrow panes.
+- No zoom or pan in the sections yet; labels are left off on narrow panes.
+- The neurons in V-08 and V-10 are cortical pyramidal cells: the Allen Cell Types Database has no reconstructed striatal neurons. V-10 says so.
+- The 3D drawings are mouse only: the human 3D atlas is hosted without the browser access (CORS) the app needs. They show one hemisphere, sampled every 40 µm.
 - Two labels' leader lines can run close to each other or past another label's anchor. Line quality is being polished.
 - Not yet checked: Safari and Firefox, real touch devices, a screen reader in person, and opening the SVG in Illustrator.
 
@@ -137,9 +163,14 @@ npm run index     # rebuild public/data-index.json from the atlas (about 7 minut
 | Folder | What is in it |
 | --- | --- |
 | `src/data/` | The data index, range reads and cache (`net.ts`), the CSV reader, the mouse and human loaders, licenses, cell groups, titles and the GeoJSON reader |
-| `src/geom/` | Grids from cells, region tracing, label anchors |
+| `src/geom/` | Grids from cells, region tracing, label anchors, surfaces from the atlas volume |
+| `src/draw3d/` | The 3D drawing engine: camera, depth buffer, hidden lines, soft shade, line art |
+| `src/views3d/` | The 3D drawings as geometry, painted on screen or written to SVG |
+| `src/views/` | The drawing index |
+| `src/viewsDetail/` | Neurons, detail callouts and the scale ladder, built as geometry |
+| `src/viewsDiagram/` | The circuit, the cell mix and the schedule, built as geometry |
 | `src/draw/` | Drawing tokens, the section drawing, the key and the stage layout |
-| `src/export/` | The A3 sheet as SVG and PNG |
+| `src/export/` | The A3 sheets as SVG and PNG, for sections and 3D drawings |
 | `src/worker/` | The data worker and its messages |
 | `src/components/` | The stage, dialogs, badges and tooltips |
 | `src/lib/` | Small helpers |

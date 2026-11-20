@@ -189,11 +189,12 @@ export async function loadMouseSection(index: DataIndex, label: string, net: Net
   // Cell mix inside the striatum (caudoputamen and nucleus accumbens).
   const composition = new Array<number>(GROUPS.length).fill(0)
   const striatal = new Set([structIdx.get('CP'), structIdx.get('ACB')])
-  for (let i = 0; i < n; i++) if (striatal.has(sid[i])) composition[group[i]!]!++
+  const inStriatum = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (striatal.has(sid[i])) { composition[group[i]!]!++; inStriatum[i] = 1 }
 
   return {
     species: 'mouse', label, title: mouseTitle(order, m.sections.length, e), n,
-    x: xs, y: ys, group, conf, subclassIndex, subclasses, bbox, lines, tags, midline, composition,
+    x: xs, y: ys, group, conf, subclassIndex, subclasses, bbox, lines, tags, midline, composition, striatal: inStriatum,
     datasets: SECTION_DATASETS.mouse, bytes: net.stats.bytes, fromCache: net.stats.bytes === 0 && net.stats.cached > 0, ms: Math.round(performance.now() - t0),
   }
 }

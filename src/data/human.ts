@@ -111,12 +111,13 @@ export async function loadHumanPlane(index: DataIndex, label: string, net: Net, 
   const tagOrder = Object.keys(HUMAN_REGION_NAMES)
   regions.sort((a, b) => tagOrder.indexOf(a.layer) - tagOrder.indexOf(b.layer))
   const cell = 0.1, gw = Math.ceil((x1 - x0) / cell) + 1, gh = Math.ceil((y1 - y0) / cell) + 1
+  const inStriatum = new Uint8Array(n)
   for (const r of regions) {
     let sn = 0
     for (let i = 0; i < n; i++) {
       if (confs[i]! < 50 || !r.inside(x[i]!, y[i]!)) continue
       sn++
-      if (r.layer === 'STR') composition[groups[i]!]!++
+      if (r.layer === 'STR') { composition[groups[i]!]!++; inStriatum[i] = 1 }
     }
     if (!sn) continue
     const mask = new Uint8Array(gw * gh)
@@ -128,7 +129,7 @@ export async function loadHumanPlane(index: DataIndex, label: string, net: Net, 
   return {
     species: 'human', label, title: `Plane ${label.replace('H22.30.001.', '')}`, n, x, y,
     group: Uint8Array.from(groups), conf: Uint8Array.from(confs), subclassIndex: Uint16Array.from(subs), subclasses,
-    bbox: [x0, y0, x1, y1], lines, tags, midline: null, composition,
+    bbox: [x0, y0, x1, y1], lines, tags, midline: null, composition, striatal: inStriatum,
     datasets: SECTION_DATASETS.human, bytes: net.stats.bytes, fromCache: net.stats.bytes === 0 && net.stats.cached > 0, ms: Math.round(performance.now() - t0),
   }
 }

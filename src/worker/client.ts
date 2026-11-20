@@ -1,11 +1,13 @@
-// Page side of the data worker: one request per section, cancellable, with
-// progress reports.
+// Page side of the data worker: one request per section (or per set of 3D
+// surfaces), cancellable, with progress reports.
 import type { DataIndex } from '../data/dataIndex'
 import type { SectionData, Species } from '../data/types'
+import type { Mesh } from '../geom/surface'
 import type { WorkerRequest, WorkerResponse } from './protocol'
 
 export interface LoadProgress { loaded: number; total: number; stage: string }
-interface Pending { resolve: (d: SectionData) => void; reject: (e: Error) => void; onProgress: (p: LoadProgress) => void }
+export interface MeshResult { meshes: Mesh[]; bytes: number; ms: number }
+interface Pending { resolve: (d: unknown) => void; reject: (e: Error) => void; onProgress: (p: LoadProgress) => void }
 
 export class DataClient {
   private worker: Worker
@@ -22,6 +24,7 @@ export class DataClient {
       if (!p) return
       if (msg.type === 'progress') p.onProgress({ loaded: msg.loaded, total: msg.total, stage: msg.stage })
       else if (msg.type === 'loaded') { this.pending.delete(msg.id); p.resolve(msg.data) }
+      else if (msg.type === 'meshes-loaded') { this.pending.delete(msg.id); p.resolve({ meshes: msg.meshes, bytes: msg.bytes, ms: msg.ms } satisfies MeshResult) }
       else if (msg.type === 'error') { this.pending.delete(msg.id); p.reject(new Error(msg.message)) }
     }
     // If the worker fails to start or crashes, say so instead of loading forever.
@@ -35,10 +38,10 @@ export class DataClient {
     }
   }
 
-  load(species: Species, label: string, index: DataIndex, onProgress: (p: LoadProgress) => void): { promise: Promise<SectionData>; cancel: () => void } {
+  private request<T>(msg: (id: number) => WorkerRequest, onProgress: (p: LoadProgress) => void): { promise: Promise<T>; cancel: () => void } {
     const id = this.nextId++
-    const promise = new Promise<SectionData>((resolve, reject) => { this.pending.set(id, { resolve, reject, onProgress }) })
-    this.worker.postMessage({ type: 'load', id, species, label, index } satisfies WorkerRequest)
+    const promise = new Promise<T>((resolve, reject) => { this.pending.set(id, { resolve: resolve as (d: unknown) => void, reject, onProgress }) })
+    this.worker.postMessage(msg(id))
     return {
       promise,
       cancel: () => {
@@ -47,6 +50,14 @@ export class DataClient {
         this.worker.postMessage({ type: 'cancel', id } satisfies WorkerRequest)
       },
     }
+  }
+
+  load(species: Species, label: string, index: DataIndex, onProgress: (p: LoadProgress) => void) {
+    return this.request<SectionData>(id => ({ type: 'load', id, species, label, index }), onProgress)
+  }
+
+  meshes(index: DataIndex, onProgress: (p: LoadProgress) => void) {
+    return this.request<MeshResult>(id => ({ type: 'meshes', id, index }), onProgress)
   }
 
   clearCache(): Promise<void> {

@@ -59,11 +59,31 @@ a { color: var(--link); }
   border: 1px solid var(--glass-edge); box-shadow: var(--shadow); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; position: relative; z-index: 5; }
 @media (prefers-reduced-transparency: reduce) { .topbar { background: var(--fill); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-contrast: more) { .topbar { background: var(--fill); border-color: var(--ink); } }
-.brand { display: flex; flex-direction: column; line-height: 1.2; padding: 0 6px; margin-right: auto; }
+.brand { display: flex; flex-direction: column; line-height: 1.2; padding: 0 6px; margin-right: 6px; }
 .brand h1 { margin: 0; font-size: var(--step-0); font-weight: 700; }
 .brand span { font-size: var(--step--1); color: var(--sub); }
 /* Export, Credits and Help wrap together, never one button alone. */
-.actions { display: flex; align-items: center; gap: 8px; }
+.actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* The drawing picker: the set's sheet index. Popover corners nest: 14 outside, 8 inside 6 px of padding. */
+.picker { position: relative; min-width: 0; }
+.picker-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; max-width: min(440px, 100%); padding: 0 14px; border-radius: var(--r-ctl);
+  border: 1px solid var(--line); background: var(--fill); font-size: var(--step--1); cursor: pointer; text-align: left; }
+.picker-btn:hover { border-color: var(--sub); }
+.picker-btn b { font-variant-numeric: tabular-nums; flex: none; }
+.picker-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.picker-btn svg { flex: none; color: var(--sub); }
+.picker-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: min(470px, calc(100vw - 24px)); max-height: min(70vh, 600px); overflow: auto;
+  background: var(--fill); color: var(--ink); border: 1px solid var(--glass-edge); border-radius: var(--r-group); box-shadow: var(--shadow); padding: 6px; }
+.picker-pop ul { list-style: none; margin: 0; padding: 0; }
+.picker-pop [role=listbox]:focus { outline: none; }
+.picker-group { font-size: 11.5px; color: var(--sub); font-weight: 600; padding: 8px 10px 4px; }
+.picker-pop [role=option] { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: var(--step--1); }
+.picker-pop [role=option] .nm { display: block; }
+.picker-pop [role=option] .ab { display: block; color: var(--sub); font-size: 12px; }
+.picker-pop [role=option].active { background: var(--fill-2); }
+.picker-pop [role=listbox]:focus-visible [role=option].active { box-shadow: inset 0 0 0 2px var(--focus); }
+.picker-pop [role=option][aria-selected=true] b { color: var(--accent); }
+@media (prefers-color-scheme: dark) { .picker-pop [role=option][aria-selected=true] b { color: #FF8A80; } }
 .group { display: flex; align-items: center; gap: 8px; background: color-mix(in srgb, var(--fill-2) 70%, transparent); border-radius: var(--r-group); padding: 4px 8px; }
 .group > .k { font-size: var(--step--1); color: var(--sub); white-space: nowrap; }
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-ctl); background: var(--fill-2); border: 0; margin: 0; }
@@ -82,7 +102,7 @@ select { min-height: 28px; border-radius: var(--r-ctl); border: 1px solid var(--
 /* Phones: every group takes the full width; labels sit above their controls. */
 @media (max-width: 440px) {
   .topbar { gap: 8px; }
-  .topbar > .group, .seg { width: 100%; }
+  .topbar > .group, .seg, .picker, .picker-btn { width: 100%; max-width: none; }
   .group { flex-wrap: wrap; }
   .group > .k { flex-basis: 100%; }
   .group input[type=range] { flex: 1 1 60px; width: auto; min-width: 60px; }
@@ -157,3 +177,25 @@ kbd { font: 600 12px var(--font); border: 1px solid var(--line); border-bottom-w
 .tip { position: fixed; z-index: 80; max-width: 280px; background: #1D1D1F; color: #FFFFFF; font-size: 12.5px; line-height: 1.35; padding: 6px 9px; border-radius: 10px; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
 .tip kbd { background: #3A3A3C; border-color: #555; color: #FFFFFF; margin-left: 6px; }
 @media (prefers-color-scheme: dark) { .tip { background: #F2F2F7; color: #1D1D1F; } .tip kbd { background: #E5E5EA; color: #1D1D1F; border-color: #C7C7CC; } }
+
+/* Text drawings: the taxonomy schedule and the learning path, on the white sheet. */
+.stage-text { overflow: auto; color: #1D1D1F; padding: 12px 22px 22px; }
+.text-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.text-head .t { font-size: var(--step--1); color: #5E5E63; max-width: 70ch; }
+.schedules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px; }
+.schedule { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+.schedule caption { text-align: left; padding-bottom: 8px; }
+.schedule caption b { display: block; font-size: var(--step-0); }
+.schedule caption span { color: #5E5E63; }
+.schedule th, .schedule td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #E5E5EA; vertical-align: top; }
+.schedule thead th { border-bottom: 1.5px solid #1D1D1F; color: #5E5E63; font-weight: 600; }
+.schedule .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.schedule tr.rest td { color: #5E5E63; }
+.schedule td:first-child { width: 18px; padding-top: 7px; }
+/* The learning path: numbered stops on a line, like a route map. */
+.path { list-style: none; margin: 0; padding: 0; max-width: 760px; }
+.path li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; position: relative; padding-bottom: 18px; }
+.path li:not(:last-child)::before { content: ""; position: absolute; left: 16px; top: 30px; bottom: 0; width: 2px; background: #B3241B; opacity: 0.35; }
+.path .stop { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #B3241B; color: #FFFFFF; font-weight: 700; font-size: 14px; }
+.path h3 { margin: 4px 0 2px; font-size: var(--step-0); }
+.path p { margin: 0 0 8px; color: #5E5E63; font-size: var(--step--1); }

@@ -40,6 +40,8 @@ export interface DataIndex {
     planes: HumanPlaneEntry[]
     defaultPlane: string
   }
+  /** Whole files read in the browser: the atlas annotation volume for the 3D views. */
+  volumes?: { ccf: FileRef }
 }
 
 /** A section's number from its label, such as 54 for "Zhuang-ABCA-1.054". */

@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import type { LabelVolume } from '../data/volume'
+import { finishMesh, structureMesh } from '../geom/surface'
+import { camera } from './engine'
+import { chainLinks, computeLineArt, sliceMesh } from './lineart'
+
+const adjOf = (links: [number, number][]) => {
+  const adj = new Map<number, number[]>()
+  for (const [a, b] of links) { (adj.get(a) ?? adj.set(a, []).get(a)!).push(b); (adj.get(b) ?? adj.set(b, []).get(b)!).push(a) }
+  return adj
+}
+
+describe('line art', () => {
+  it('chains every link once, through branch points', () => {
+    // A figure 8: two loops sharing vertex 0.
+    const links: [number, number][] = [[0, 1], [1, 2], [2, 0], [0, 3], [3, 4], [4, 0]]
+    const lines = chainLinks(adjOf(links))
+    const used = lines.reduce((a, l) => a + l.length - 1, 0)
+    expect(used).toBe(links.length)
+    // A Y: three arms from one vertex.
+    const y = chainLinks(adjOf([[0, 1], [1, 2], [0, 3], [3, 4], [0, 5]]))
+    expect(y.reduce((a, l) => a + l.length - 1, 0)).toBe(5)
+  })
+  it('cuts through a vertex that lies exactly on the plane', () => {
+    // An octahedron: its equator vertices sit on the plane z = 0.
+    const P = Float32Array.from([1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1])
+    const F = Uint32Array.from([0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5])
+    const m = finishMesh('oct', P, F)
+    // Planes across x through vertex 2 and 3 (x = 0) and a little off it both give a loop.
+    expect(sliceMesh(m, 0, 10, 0).length).toBeGreaterThan(0)
+    expect(sliceMesh(m, 0, 10, 0.25).length).toBeGreaterThan(0)
+  })
+  it('keeps the whole outline of a part cut flat, like the hemisphere', () => {
+    // A half ball, cut flat like the brain at the midline, seen from the front:
+    // its outline is a half circle and a straight edge, about (π + 2) r long.
+    const n = 44, r = 15, data = new Uint16Array(n * n * n)
+    for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (Math.hypot(x - 22, y - 22, z - 22) <= r && z <= 22) data[(z * n + y) * n + x] = 1
+    const vol: LabelVolume = { w: n, h: n, d: n, step: 40, data }
+    const half = structureMesh(vol, 'half', v => v === 1, { shell: true })!
+    const A = computeLineArt(half, [], [], camera(0, 0))
+    const outline = A.layers.find(L => L.id === 'brain-outline')!
+    const length = outline.lines.reduce((acc, pl) => { let t = 0; for (let k = 2; k < pl.length; k += 2) t += Math.hypot(pl[k]! - pl[k - 2]!, pl[k + 1]! - pl[k - 1]!); return acc + t }, 0)
+    // Smoothed normals put the rim just behind itself and lost about a fifth of it.
+    expect(length).toBeGreaterThan(0.9 * (Math.PI + 2) * r * 40)
+  })
+})

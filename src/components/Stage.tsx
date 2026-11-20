@@ -127,10 +127,11 @@ export function Stage({ view, human, mouse, humanLoad, mouseLoad, focus, onCredi
               <span className="badge-wrap"><PaneBadge ids={d?.datasets ?? SECTION_DATASETS[g.species]} onClick={onCredits} /></span>
             </div>
             {L.status === 'loading' && (
-              <div className="loading" role="status">
+              <div className="loading">
                 <b>Loading the {g.species} section</b>
                 <div className="bar"><i style={{ width: `${L.total ? Math.round((L.loaded / L.total) * 100) : 5}%` }} /></div>
-                {L.stage}: {mb(L.loaded)} of {mb(L.total)} from the Allen Brain Cell Atlas
+                <span aria-hidden="true">{L.stage}: {mb(L.loaded)} of {mb(L.total)} from the Allen Brain Cell Atlas</span>
+                <span className="visually-hidden" role="status">Loading the {g.species} section: {L.stage}</span>
               </div>
             )}
             {L.status === 'error' && (

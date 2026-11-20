@@ -54,7 +54,12 @@ export function renderSheetPNG(layout: SheetLayout, dpi = 150): Promise<Blob> {
     }
     label(ctx, item.text, tx, ky, { size: keySize, color: item.quiet ? SUB : INK })
   }
-  // Title block.
+  drawTitleBlockPNG(ctx, titleRows(layout), k)
+  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The PNG could not be made.'))), 'image/png'))
+}
+
+/** The title block on a canvas whose units are px at 96 per inch (k px per mm), as in the SVG. */
+export function drawTitleBlockPNG(ctx: CanvasRenderingContext2D, rows: [string, string][], k: number): void {
   const ty = (SHEET.h - SHEET.margin - SHEET.titleH) * k, x0 = SHEET.margin * k, tw = (SHEET.w - 2 * SHEET.margin) * k, th = SHEET.titleH * k
   ctx.strokeStyle = INK
   ctx.lineWidth = 1.3
@@ -63,7 +68,6 @@ export function renderSheetPNG(layout: SheetLayout, dpi = 150): Promise<Blob> {
   ctx.moveTo(x0 + tw / 3, ty)
   ctx.lineTo(x0 + tw / 3, ty + th)
   ctx.stroke()
-  const rows = titleRows(layout)
   const dataRows = Math.max(1, rows.length - 4)
   const step1 = Math.min(8.2, (SHEET.titleH - 9) / Math.max(1, dataRows - 1)) * k
   rows.forEach(([key, val], i) => {
@@ -73,5 +77,4 @@ export function renderSheetPNG(layout: SheetLayout, dpi = 150): Promise<Blob> {
     label(ctx, key, x, y, { size: 8.3, color: strong ? INK : SUB, weight: strong ? 700 : 400 })
     label(ctx, val, x + (col ? 30 : 20) * k, y, { size: col ? 7.9 : 9.4 })
   })
-  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The PNG could not be made.'))), 'image/png'))
 }

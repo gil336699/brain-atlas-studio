@@ -19,6 +19,8 @@ export interface DatasetInfo {
   licenseNote: string
   credit: string
   citation: string
+  /** A short citation with its DOI, for title blocks. */
+  cite: string
   source: string
 }
 
@@ -27,6 +29,8 @@ export type DatasetId =
   | 'zhuang-abca-1-ccf'
   | 'wmb-taxonomy'
   | 'allen-ccf-2020'
+  | 'allen-ccf-2020-volume'
+  | 'allen-cell-types'
   | 'hmba-bg-merscope-human'
   | 'hmba-bg-taxonomy'
 
@@ -53,6 +57,7 @@ const JOHANSEN_2026 = 'Johansen NJ, Fu Y, Schmitz M, et al. Cross-species multio
 
 export const DATASETS: Record<DatasetId, DatasetInfo> = {
   'zhuang-abca-1': entry('zhuang-abca-1', {
+    cite: 'Zhang et al., Nature 2023, doi:10.1038/s41586-023-06808-9',
     title: 'Whole mouse brain MERFISH, animal 1 (Zhuang lab)',
     short: 'Mouse cells',
     species: 'mouse',
@@ -63,6 +68,7 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/Zhuang-ABCA-1.html',
   }),
   'zhuang-abca-1-ccf': entry('zhuang-abca-1-ccf', {
+    cite: 'Zhang et al., Nature 2023, doi:10.1038/s41586-023-06808-9',
     // Listed on the Zhuang-ABCA-1 page, under its CC BY 4.0 statement.
     title: 'Atlas region of each mouse cell (registration to the Allen CCF)',
     short: 'Mouse cell regions',
@@ -74,6 +80,7 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/Zhuang-ABCA-1.html',
   }),
   'wmb-taxonomy': entry('wmb-taxonomy', {
+    cite: 'Yao et al., Nature 2023, doi:10.1038/s41586-023-06812-z',
     title: 'Whole mouse brain taxonomy (cell-type names)',
     short: 'Mouse cell-type names',
     species: 'mouse',
@@ -84,6 +91,7 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/WMB-taxonomy.html',
   }),
   'allen-ccf-2020': entry('allen-ccf-2020', {
+    cite: 'Wang et al., Cell 2020, doi:10.1016/j.cell.2020.04.007',
     title: 'Allen Mouse Brain Common Coordinate Framework (region names)',
     short: 'Mouse region names',
     species: 'mouse',
@@ -93,7 +101,31 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     citation: 'Wang Q, Ding SL, Li Y, et al. The Allen Mouse Brain Common Coordinate Framework: A 3D Reference Atlas. Cell 181, 936–953.e20 (2020).',
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/Allen-CCF-2020.html',
   }),
+  'allen-ccf-2020-volume': entry('allen-ccf-2020-volume', {
+    cite: 'Wang et al., Cell 2020, doi:10.1016/j.cell.2020.04.007',
+    // The same dataset page and terms as the region names.
+    title: 'Allen Mouse Brain Common Coordinate Framework (annotation volume, 10 µm)',
+    short: 'Mouse atlas shapes',
+    species: 'mouse',
+    release: '2023-06-30',
+    license: 'allen-terms',
+    credit: 'Allen Institute for Brain Science',
+    citation: 'Wang Q, Ding SL, Li Y, et al. The Allen Mouse Brain Common Coordinate Framework: A 3D Reference Atlas. Cell 181, 936–953.e20 (2020).',
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/Allen-CCF-2020.html',
+  }),
+  'allen-cell-types': entry('allen-cell-types', {
+    cite: 'Gouwens et al., Nat Neurosci 2019, doi:10.1038/s41593-019-0417-0; Berg et al., Nature 2021, doi:10.1038/s41586-021-03813-8',
+    title: 'Allen Cell Types Database (neuron reconstructions)',
+    short: 'Neuron shapes',
+    species: 'mouse',
+    release: 'live from the API, checked 2026-11-20',
+    license: 'allen-terms',
+    credit: 'Allen Institute for Brain Science',
+    citation: 'Allen Cell Types Database, Allen Institute for Brain Science, celltypes.brain-map.org. Mouse: Gouwens NW, Sorensen SA, Berg J, et al. Nature Neuroscience 22, 1182–1195 (2019). Human: Berg J, Sorensen SA, Ting JT, et al. Nature 598, 151–158 (2021).',
+    source: 'https://celltypes.brain-map.org/',
+  }),
   'hmba-bg-merscope-human': entry('hmba-bg-merscope-human', {
+    cite: 'Hewitt et al., Cell 2026, doi:10.1016/j.cell.2026.10.023',
     title: 'Human basal ganglia MERSCOPE (BICAN Human and Mammalian Brain Atlas)',
     short: 'Human cells and outlines',
     species: 'human',
@@ -105,6 +137,7 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/HMBA-Spatial-BG.html',
   }),
   'hmba-bg-taxonomy': entry('hmba-bg-taxonomy', {
+    cite: 'Johansen et al., Cell 2026, doi:10.1016/j.cell.2026.10.012',
     title: 'Basal ganglia cross-species taxonomy (cell-type names)',
     short: 'Human cell-type names',
     species: 'human',

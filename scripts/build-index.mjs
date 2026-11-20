@@ -213,9 +213,25 @@ async function human() {
   }
 }
 
+// Whole files read in the browser (the atlas volume for the 3D views): only
+// their size and ETag, so a changed file is caught.
+const VOLUMES = { ccf: 'image_volumes/Allen-CCF-2020/20230630/annotation_10.nii.gz' }
+async function volumes() {
+  return Object.fromEntries(await Promise.all(Object.entries(VOLUMES).map(async ([k, p]) => [k, await head(p)])))
+}
+
 const t0 = Date.now()
-const [m, h] = await Promise.all([mouse(), human()])
-const index = { schema: 'brain-atlas-studio/data-index', version: 1, built: new Date().toISOString().slice(0, 10), bucket: BUCKET, mouse: m, human: h }
-fs.mkdirSync('public', { recursive: true })
-fs.writeFileSync('public/data-index.json', JSON.stringify(index))
-console.log(`done in ${Math.round((Date.now() - t0) / 1000)} s: mouse ${m.sections.length} sections (${m.rows.toLocaleString()} cells, default ${m.defaultSection}), human ${h.planes.length} planes (${h.rows.toLocaleString()} cells)`)
+const OUT = 'public/data-index.json'
+if (process.argv.includes('--volumes-only')) {
+  // Quick update: keep the section index, refresh the volume entries.
+  const index = JSON.parse(fs.readFileSync(OUT, 'utf8'))
+  index.volumes = await volumes()
+  fs.writeFileSync(OUT, JSON.stringify(index))
+  console.log(`volumes updated: ${Object.keys(index.volumes).join(', ')}`)
+} else {
+  const [m, h, v] = await Promise.all([mouse(), human(), volumes()])
+  const index = { schema: 'brain-atlas-studio/data-index', version: 1, built: new Date().toISOString().slice(0, 10), bucket: BUCKET, mouse: m, human: h, volumes: v }
+  fs.mkdirSync('public', { recursive: true })
+  fs.writeFileSync(OUT, JSON.stringify(index))
+  console.log(`done in ${Math.round((Date.now() - t0) / 1000)} s: mouse ${m.sections.length} sections (${m.rows.toLocaleString()} cells, default ${m.defaultSection}), human ${h.planes.length} planes (${h.rows.toLocaleString()} cells)`)
+}

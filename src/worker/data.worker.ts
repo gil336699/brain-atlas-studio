@@ -1,6 +1,7 @@
-// The data worker: downloads and reads sections off the main thread, so the
-// page stays responsive while 400,000 rows are parsed.
+// The data worker: downloads and reads sections, and builds the atlas's 3D
+// surfaces, off the main thread, so the page stays responsive.
 import { loadHumanPlane } from '../data/human'
+import { loadAtlasMeshes, meshTransferables } from '../data/meshes'
 import { loadMouseSection } from '../data/mouse'
 import { clearCache, createNet } from '../data/net'
 import { transferablesOf, type WorkerRequest, type WorkerResponse } from './protocol'
@@ -14,6 +15,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   if (msg.type === 'clear-cache') { await clearCache(); post({ type: 'cleared', id: msg.id }); return }
   const ctrl = new AbortController()
   controllers.set(msg.id, ctrl)
+  const t0 = performance.now()
   try {
     const net = createNet(msg.index.bucket, ctrl.signal)
     let last = 0
@@ -22,6 +24,11 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
       if (now - last < 80 && loaded < total) return
       last = now
       post({ type: 'progress', id: msg.id, loaded, total, stage })
+    }
+    if (msg.type === 'meshes') {
+      const meshes = await loadAtlasMeshes(msg.index, net, progress)
+      if (!ctrl.signal.aborted) post({ type: 'meshes-loaded', id: msg.id, meshes, bytes: net.stats.bytes, ms: Math.round(performance.now() - t0) }, meshTransferables(meshes))
+      return
     }
     const data = msg.species === 'mouse'
       ? await loadMouseSection(msg.index, msg.label, net, progress)
