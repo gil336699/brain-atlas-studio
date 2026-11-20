@@ -13,8 +13,22 @@ export interface MouseSectionEntry {
   striatum: number
   ranges: { cells: Range; ccf: Range | null }
 }
-export interface HumanBlock { rows: number; typed: number; ranges: { slab: Range; mmc: Range | null } }
+export interface HumanBlock { rows: number; typed: number; ranges: { slab: Range; mmc: Range | null; genes?: Range } }
 export interface HumanPlaneEntry { label: string; rows: number; blocks: HumanBlock[] }
+
+export interface PrimateIndex {
+  dataset: string
+  files: { slab: FileRef; mmc: FileRef }
+  header: { slab: string; mmc: string }
+  rows: number
+  withoutType: number
+  planes: HumanPlaneEntry[]
+  defaultPlane: string
+  /** A few genes per cell (macaque and marmoset), in the slab table's row order; each block has its range. */
+  genes?: { file: FileRef; header: string }
+  /** The plane with the most striatum under 115 MB, for the four-species line-up (human only; the others' default is that plane). */
+  lineupPlane?: string
+}
 
 export interface DataIndex {
   schema: 'brain-atlas-studio/data-index'
@@ -31,15 +45,10 @@ export interface DataIndex {
     sections: MouseSectionEntry[]
     defaultSection: string
   }
-  human: {
-    dataset: string
-    files: { slab: FileRef; mmc: FileRef }
-    header: { slab: string; mmc: string }
-    rows: number
-    withoutType: number
-    planes: HumanPlaneEntry[]
-    defaultPlane: string
-  }
+  human: PrimateIndex
+  /** Macaque (MERSCOPE) and marmoset (Xenium) planes, in the same form. */
+  macaque?: PrimateIndex
+  marmoset?: PrimateIndex
   /** Whole files read in the browser: the atlas annotation volume for the 3D views. */
   volumes?: { ccf: FileRef }
 }

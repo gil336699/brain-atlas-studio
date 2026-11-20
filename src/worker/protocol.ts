@@ -1,10 +1,10 @@
 // Messages between the page and the data worker.
 import type { DataIndex } from '../data/dataIndex'
-import type { SectionData, Species } from '../data/types'
+import type { AnySpecies, SectionData } from '../data/types'
 import type { Mesh } from '../geom/surface'
 
 export type WorkerRequest =
-  | { type: 'load'; id: number; species: Species; label: string; index: DataIndex }
+  | { type: 'load'; id: number; species: AnySpecies; label: string; index: DataIndex; genes?: boolean }
   | { type: 'meshes'; id: number; index: DataIndex }
   | { type: 'cancel'; id: number }
   | { type: 'clear-cache'; id: number }
@@ -21,5 +21,6 @@ export function transferablesOf(d: SectionData): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>()
   for (const a of [d.x, d.y, d.group, d.conf, d.subclassIndex, ...(d.striatal ? [d.striatal] : [])]) out.add(a.buffer as ArrayBuffer)
   for (const l of d.lines) out.add(l.pts.buffer as ArrayBuffer)
+  for (const v of d.genes?.values ?? []) out.add(v.buffer as ArrayBuffer)
   return [...out]
 }

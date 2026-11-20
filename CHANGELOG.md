@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0 2026-11-20
+
+The whole drawing set as planned: 21 drawings from whole brain to single neurons, across four species, through disease, ageing and development. This release adds the disease lens, four species, the brain over a lifetime and a gene lens, and polishes the line art.
+
+- Parkinson's lens (V-12): the basal ganglia loop as the classic model predicts it when the nigra's dopamine cells are lost, beside real substantia nigra samples from the ASAP collection, each sample's dopamine neurons as a share of its neurons, by diagnosis. The samples hold few dopamine neurons, so the groups overlap, and the drawing says so and names the study that shows the loss clearly.
+- Alzheimer's lens (V-18): six cell types in the head of the caudate, one dot per donor of SEA-AD's 41, against the disease pseudo-progression score. Shares are within neurons or within the other cells, because the nuclei were sorted to about 70 % neurons.
+- Matching cell types across species (V-15): the 61 groups of the basal ganglia cross-species taxonomy as a schedule, with each group's share of the cells sampled in human, macaque and marmoset, read live.
+- Four species at one scale (V-21): each primate's plane with the most striatum (human, macaque, marmoset) beside the mouse section on show, drawn to one scale like four buildings' plans. The striatum is at least 23 mm across in the human plane, 13 in macaque and 5.6 in marmoset (each plane is a block whose edges cut it), and 2.4 mm in one mouse hemisphere.
+- Gene lens (V-22): where the dopamine receptor genes DRD1 and DRD2 are switched on in one macaque plane, side by side at one scale, counting cells with about five or more transcripts.
+- Macaque and marmoset planes are now in the data index (28 and 46 planes), read live like the human ones, with their example-gene rows.
+- The striatum in old age (V-19): six cell types of the mouse striatum at about 2 and about 18 months, ventral and dorsal samples apart. Immature neurons, born in the lining of the lateral ventricle beside the striatum on their way to the olfactory bulb, are about a third as common in old mice.
+- The cortex from embryo to adult (V-20): the developing mouse cortex's cell classes as one stacked bar per mouse, from embryonic day 11.5 to adult, with birth marked and each dissection bracketed (whole brain, then cerebrum and brainstem, then visual cortex).
+- These drawings count cells in tables too large for a browser. Scripts count them once into two small files (about 60 KB in all, counts only, no cells) that ship with the app and record every source file. Everything else is still read live.
+- Five new datasets in the credits, each license checked on its own page: ASAP (CC BY 4.0), the whole human brain taxonomy, SEA-AD caudate, the aging mouse and the developing mouse visual cortex (all CC BY-NC 4.0).
+- The learning path adds five steps for the new drawings.
+- Line art is cleaner: contours of small parts are smoothed, stray hooks at line ends are trimmed, and a line no longer breaks where the depth test flickers along a silhouette.
+- On phones the circuit diagrams list their path labels under the drawing instead of crowding the boxes.
+- Checked by a neuroscience fact-check before release: immune cells are no longer counted among the nigra's neurons; the Parkinson's verdict now follows a permutation test and gives the real reason the groups overlap (how much of the dopamine-rich compact part each dissection took in); the comparison group is called "No PD diagnosis" and the drawing says how many of those donors carry Lewy pathology; V-15 says that a dash means no cells were sampled, not that a species lacks the type.
+
 ## 0.2.0 2026-11-20
 
 The basal ganglia in 3D, at the scale of single neurons, and as diagrams.

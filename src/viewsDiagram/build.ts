@@ -37,8 +37,14 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
   const pd = mode === 'parkinsons'
   // Text under the diagram is laid out in px, so it wraps instead of shrinking.
   const notes = [CIRCUIT_CREDIT + ' Simplified: line weight is how strongly a path acts.', ...(pd ? ['The hyperdirect path is drawn unchanged; the classic model makes no prediction for it.'] : [])]
+  // On narrow frames the path labels would crowd the boxes, so they move into a list under the diagram.
+  const listed = W < 560
+  const list = !listed ? [] : pd
+    ? ['In Parkinson’s the dopamine cells of the SNc are lost: the direct path weakens, the indirect path strengthens, GPe quietens, the output nuclei (GPi and SNr) brake the thalamus more, and the cortex gets less drive.']
+    : ['Direct path: D1 cells inhibit the output nuclei (GPi and SNr). Indirect path: D2 cells inhibit GPe, which inhibits the STN, which excites the output nuclei. Hyperdirect path: cortex to STN. Dopamine from the SNc excites D1 cells and damps D2 cells.']
+  const listLines = list.flatMap(t => wrap(t, charsIn(W - 24)))
   const noteLines = notes.flatMap(t => wrap(t, charsIn(W - 24)))
-  const bottom = 22 + 20 + noteLines.length * 15 + 6
+  const bottom = 22 + 20 + (listLines.length ? listLines.length * 15 + 8 : 0) + noteLines.length * 15 + 6
   const s = Math.max(0.2, Math.min(W / VW, (H - 8 - bottom) / VD)), ox = (W - VW * s) / 2, oy = 4
   const P = (x: number, y: number): [number, number] => [ox + x * s, oy + y * s]
   const fs = (px: number) => Math.max(9.5, px * Math.min(1, s * 1.1))
@@ -77,7 +83,7 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
       b.strokes.push({ pts: [[x2 + c * Math.sin(ang), y2 - c * Math.cos(ang), x2 - c * Math.sin(ang), y2 + c * Math.cos(ang)]], pen: Math.max(3, w), color, layer: `${id}-heads` })
     }
   }
-  const note = (x: number, y: number, text: string, color = INK, weight = 400, align: 'left' | 'center' | 'right' = 'left') => { const [tx, ty] = P(x, y); b.texts.push({ text, x: tx, y: ty, size: fs(12.5), weight, color, align }) }
+  const note = (x: number, y: number, text: string, color = INK, weight = 400, align: 'left' | 'center' | 'right' = 'left') => { if (listed) return; const [tx, ty] = P(x, y); b.texts.push({ text, x: tx, y: ty, size: fs(12.5), weight, color, align }) }
   const changed = ACCENT
   const k = CONNECTIONS
   // Cortex drives both striatal cell types and, by the hyperdirect path, the STN.
@@ -117,7 +123,9 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
   keyAt(112, 'inhibits', 'inh', INK, undefined, 'inhibits')
   keyAt(214, 'dopamine', 'exc', ACCENT, [6, 3], 'dopamine')
   b.texts.push({ text: pd ? 'Parkinson’s, as the model predicts' : 'Healthy', x: 12, y: ky + 24, size: 12, weight: 700 })
-  noteLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky + 42 + i * 15, size: 11, color: SUB }))
+  listLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky + 42 + i * 15, size: 11.5, color: pd ? ACCENT : INK }))
+  const ly0 = ky + 42 + (listLines.length ? listLines.length * 15 + 8 : 0)
+  noteLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ly0 + i * 15, size: 11, color: SUB }))
   b.alt = [pd
     ? 'The basal ganglia loop in Parkinson’s, as the classic rate model predicts: the dopamine cells of the compact part of the substantia nigra are lost, so the direct path from D1 cells to the output nuclei (GPi and SNr) weakens, the indirect path from D2 cells strengthens, GPe quietens, the STN drives the output nuclei harder, and they brake the thalamus more, giving less drive back to the cortex. The hyperdirect path from cortex to STN is drawn unchanged.'
     : 'The basal ganglia loop as the classic rate model draws it: cortex excites D1 and D2 cells of the striatum. D1 cells inhibit the output nuclei (GPi and SNr): the direct path. D2 cells inhibit GPe, which inhibits the STN, which excites the output nuclei: the indirect path. The cortex also excites the STN directly: the hyperdirect path. The output nuclei inhibit the thalamus, which excites the cortex. Dopamine from the SNc excites D1 cells and damps D2 cells.']

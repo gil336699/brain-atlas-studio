@@ -47,6 +47,9 @@ export function CreditsDialog({ ids, bytes, counts, onClear, onClose }: { ids: D
         This session downloaded {(bytes / 1e6).toFixed(1)} MB.
         In the human planes, cells whose subclass score is under 0.50 are hidden; the confidence view shows them all.
       </p>
+      <p className="lede" style={{ marginBottom: 6 }}>
+        One exception: the disease, old-age and development drawings count cells in tables too large for a browser (up to 1.7 GB). Scripts in the app’s repository read them once and keep only the counts per sample or donor (about 60 KB in all, no cells), which ship with the app; each count file records the source files it came from. The counts keep their sources’ licenses (most are CC BY-NC 4.0), not the app’s MIT license.
+      </p>
       <div className="row">
         <button className="btn" data-tip="Delete the downloaded sections stored in this browser" onClick={async () => { await onClear(); setCleared(true) }}>{cleared ? 'Cleared' : 'Clear downloaded data'}</button>
         <button className="btn primary" onClick={onClose}>Done</button>
@@ -179,6 +182,13 @@ export function HelpDialog({ drawings, onClose }: { drawings: Drawing[]; onClose
         <li><b>Scores</b> differ by species and cannot be compared. Human: MapMyCells bootstrapping probability. Mouse: the share of the 100 nearest reference cells that agree; the mouse release left out cells scoring under 0.80.</li>
         <li><b>Mouse sections</b> are drawn as seen from behind: the animal's left is on the left.</li>
         <li><b>3D drawings</b> are built in your browser from the Allen mouse atlas (one hemisphere, sampled every 40 µm; surfaces smoothed, so detail under about 0.1 to 0.2 mm is not shown). Volumes are atlas volumes counted from the voxels; the atlas template is a little larger than a typical mouse brain. The thalamus is the atlas's thalamus division, which also holds the habenulae and the reticular nucleus. In the mouse, the internal globus pallidus is often called the entopeduncular nucleus. Each part has one pastel colour; shade appears only where one part sits in front of another, after David Goodsell's Illustrate. Line art keeps only lines nothing hides, after Michael Fogleman's ln.</li>
+        <li><b>Parkinson’s lens (V-12).</b> The circuit is the classic model’s prediction. The dots beside it are real substantia nigra samples from the ASAP collection: each one’s dopamine neurons as a share of its neurons. The groups overlap: shares vary between samples far more than chance, mostly with how much of the dopamine-rich compact part each dissection took in. Studies that enrich dopamine neurons first show the loss clearly.</li>
+        <li><b>Alzheimer’s lens (V-18).</b> One dot per donor, against SEA-AD’s pseudo-progression score (0 to 1). Most libraries were sorted to 70 % neuronal nuclei (some to 45–62 %), so each share is within its own group: neurons, or the other cells.</li>
+        <li><b>Old age (V-19).</b> Unsorted samples hold few neurons, most of all in the dorsal striatum, so neuron types are shares of the neurons in libraries sorted for neurons, and the other types shares of the non-neuronal cells in unsorted libraries. Dorsal samples take in the deep cortex above the striatum, so compare young with old within each region.</li>
+        <li><b>Development (V-20).</b> One bar per mouse in age order, evenly spaced rather than to a time scale. The youngest mice are whole brains, then cerebrum and brainstem, then visual cortex (brackets under the bars); the authors kept only cortical neural cells, so the early bars still hold the meninges of the whole brain.</li>
+        <li><b>Four species (V-21).</b> Each primate’s plane is the one with the most striatum among those small enough to download quickly; the mouse is the section on show. The primate planes are tissue blocks whose edges cut the striatum, so their widths are minimums. Dot density compares only within a pane.</li>
+        <li><b>Gene lens (V-22).</b> A cell counts as expressing a gene with about five or more transcripts. Counting single transcripts would mostly count transcripts assigned from neighbouring cells, and would overstate each gene and both together.</li>
+        <li><b>Across species (V-15).</b> Each primate was sampled from its own dissections, so the dot sizes show which types were sampled and roughly how common, not exact shares; a dash means none was sampled, not that the species lacks the type. Mouse is not in these files.</li>
       </ul>
       <p className="lede" style={{ marginTop: 14 }}>Version {__APP_VERSION__}.</p>
       <div className="row"><button className="btn primary" onClick={onClose}>Start</button></div>

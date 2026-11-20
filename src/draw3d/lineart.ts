@@ -146,17 +146,69 @@ export function rdpFlat(a: number[], tol: number): number[] {
   for (let i = 0; i < n; i++) if (keep[i]) out.push(a[2 * i]!, a[2 * i + 1]!)
   return out
 }
-/** Chop a view-space polyline every `step` and keep the visible runs, as flat [x, y] (y down) arrays. */
-export function chopVisible(line: [number, number, number][], ix: CoverIndex, step: number, eps: number, tol: number, out: number[][], stats: { tests: number }): void {
-  let run: number[] = []
-  const flush = () => { if (run.length >= 4) out.push(rdpFlat(run, tol)); run = [] }
+/** Arc length of a flat [x, y, …] polyline. */
+export function lengthFlat(a: number[]): number {
+  let t = 0
+  for (let k = 2; k < a.length; k += 2) t += Math.hypot(a[k]! - a[k - 2]!, a[k + 1]! - a[k - 1]!)
+  return t
+}
+/**
+ * A centred moving average over `k` points on each side, the ends held: it
+ * irons out the zigzag that sampling the atlas every 40 µm leaves in small,
+ * curved parts, without moving a line's ends.
+ */
+export function smoothFlat(a: number[], k: number): number[] {
+  const n = a.length / 2
+  if (n < 3 || k < 1) return a
+  const out = new Array<number>(a.length)
+  for (let i = 0; i < n; i++) {
+    const w = Math.min(k, i, n - 1 - i)
+    let sx = 0, sy = 0
+    for (let j = i - w; j <= i + w; j++) { sx += a[2 * j]!; sy += a[2 * j + 1]! }
+    out[2 * i] = sx / (2 * w + 1); out[2 * i + 1] = sy / (2 * w + 1)
+  }
+  return out
+}
+/**
+ * Trim a hook from each end of a polyline: when a line's first (or last) stretch
+ * shorter than `maxLen` turns back by more than 110° (a silhouette ending at a
+ * fold), that stretch is cut off, so the line ends cleanly. Corners are found
+ * on a coarse simplification, then cut on the full line.
+ */
+export function trimHooks(a: number[], maxLen: number, coarseTol: number): number[] {
+  if (a.length < 8 || maxLen <= 0) return a
+  const c = rdpFlat(a, coarseTol)
+  const turn = (i: number) => {
+    const ax = c[2 * i]! - c[2 * i - 2]!, ay = c[2 * i + 1]! - c[2 * i - 1]!, bx = c[2 * i + 2]! - c[2 * i]!, by = c[2 * i + 3]! - c[2 * i + 1]!
+    const d = Math.hypot(ax, ay) * Math.hypot(bx, by)
+    return d ? Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / d))) : 0
+  }
+  const nearest = (x: number, y: number) => { let best = 0, bd = Infinity; for (let k = 0; k < a.length; k += 2) { const dd = (a[k]! - x) ** 2 + (a[k + 1]! - y) ** 2; if (dd < bd) { bd = dd; best = k } } return best }
+  const n = c.length / 2, at = (k: number) => c[k]!
+  let from = 0, to = a.length
+  if (n >= 3 && Math.hypot(at(2) - at(0), at(3) - at(1)) < maxLen && turn(1) > (110 * Math.PI) / 180) from = nearest(at(2), at(3))
+  if (n >= 3 && Math.hypot(at(2 * n - 2) - at(2 * n - 4), at(2 * n - 1) - at(2 * n - 3)) < maxLen && turn(n - 2) > (110 * Math.PI) / 180) to = nearest(at(2 * n - 4), at(2 * n - 3)) + 2
+  return to - from >= 4 ? a.slice(from, to) : a
+}
+/**
+ * Chop a view-space polyline every `step` and keep the visible runs, as flat
+ * [x, y] (y down) arrays. One hidden sample alone does not break a run (the
+ * depth test flickers along silhouettes), runs shorter than `minLen` are
+ * dropped (they read as stray hooks), and each run is smoothed, then simplified.
+ */
+export function chopVisible(line: [number, number, number][], ix: CoverIndex, step: number, eps: number, tol: number, out: number[][], stats: { tests: number }, minLen = 0, smooth = 0): void {
+  let run: number[] = [], hidden = 0
+  const flush = () => {
+    if (run.length >= 4 && lengthFlat(run) >= minLen) out.push(rdpFlat(trimHooks(smoothFlat(run, smooth), minLen, minLen * 0.15), tol))
+    run = []
+  }
   for (let s = 0; s < line.length - 1; s++) {
     const a = line[s]!, b = line[s + 1]!
     const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step))
     for (let i = s === 0 ? 0 : 1; i <= n; i++) {
       const f = i / n, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, z = a[2] + (b[2] - a[2]) * f
       stats.tests++
-      if (covered(ix, x, y, z, eps)) flush(); else run.push(x, -y)
+      if (covered(ix, x, y, z, eps)) { if (++hidden === 2) flush() } else { hidden = 0; run.push(x, -y) }
     }
   }
   flush()
@@ -189,17 +241,19 @@ export function computeLineArt(shell: Mesh | null, parts: Mesh[], focus: string[
   const o = [0, 0, 0]
   const toView = (pts: [number, number, number][]) => pts.map(q => { cam(q[0], q[1], q[2], o); return [o[0]!, o[1]!, o[2]!] as [number, number, number] })
   const stats = { tests: 0 }, step = partGap * 0.12, eps = step * 0.66, tol = partGap * 0.01
+  // Runs shorter than half a section spacing are stray hooks; smoothing spans about a third of one.
+  const minLen = partGap * 0.5, smooth = 3
   const layers: LineLayer[] = []
   if (S && ixShell) {
     const sec: number[][] = [], sil: number[][] = []
-    for (const L of sliceMesh(S.mesh, 0, shellGap, shellGap / 2 + 0.37)) chopVisible(toView(L), ixShell, step, eps, tol, sec, stats)
-    for (const L of silhouetteLines(S)) chopVisible(L, ixShell, step, eps, tol, sil, stats)
+    for (const L of sliceMesh(S.mesh, 0, shellGap, shellGap / 2 + 0.37)) chopVisible(toView(L), ixShell, step, eps, tol, sec, stats, minLen, smooth)
+    for (const L of silhouetteLines(S)) chopVisible(L, ixShell, step, eps, tol, sil, stats, minLen, smooth)
     layers.push({ id: 'brain-section-lines', key: S.mesh.key, role: 'shell', outline: false, lines: sec }, { id: 'brain-outline', key: S.mesh.key, role: 'shellOutline', outline: true, lines: sil })
   }
   for (const p of P) {
     const s2: number[][] = [], o2: number[][] = []
-    for (const L of sliceMesh(p.mesh, 0, partGap, partGap / 2 + 0.37)) chopVisible(toView(L), ixParts, step, eps, tol, s2, stats)
-    for (const L of silhouetteLines(p)) chopVisible(L, ixParts, step, eps, tol, o2, stats)
+    for (const L of sliceMesh(p.mesh, 0, partGap, partGap / 2 + 0.37)) chopVisible(toView(L), ixParts, step, eps, tol, s2, stats, minLen, smooth)
+    for (const L of silhouetteLines(p)) chopVisible(L, ixParts, step, eps, tol, o2, stats, minLen, smooth)
     const role = p.role === 'focus' ? 'focus' : 'part'
     layers.push({ id: `${p.mesh.key}-section-lines`, key: p.mesh.key, role, outline: false, lines: s2 }, { id: `${p.mesh.key}-outline`, key: p.mesh.key, role, outline: true, lines: o2 })
   }

@@ -71,6 +71,11 @@ const STEPS: { id: DrawingId; title: string; look: string }[] = [
   { id: 'V-08', title: 'Neurons at one scale', look: 'Compare the heights. What does a taller dendrite mean for wiring?' },
   { id: 'V-13', title: 'The cell mix', look: 'What share of the striatum is spiny neurons? How do the species differ?' },
   { id: 'V-11', title: 'The circuit', look: 'Trace the direct and indirect paths. In the classic model, which path releases movement, and which brakes it?' },
+  { id: 'V-12', title: 'When dopamine cells are lost', look: 'Which paths change in Parkinson’s? Do the nigra samples show the loss clearly, and why not?' },
+  { id: 'V-18', title: 'Alzheimer’s in the caudate', look: 'Does any cell type’s share move with the disease score? Compare with what is known for the cortex.' },
+  { id: 'V-15', title: 'Across species', look: 'Which cell types were sampled in all three primates? What does a dash mean, and what does it not mean?' },
+  { id: 'V-20', title: 'How the cortex is built', look: 'Which cells come first, and which appear only after birth?' },
+  { id: 'V-19', title: 'The striatum in old age', look: 'Which cell type becomes rarer in old mice, and where were those cells going?' },
 ]
 
 export function StageLearning({ onOpen, available }: { onOpen: (id: DrawingId) => void; available: (id: DrawingId) => boolean }) {

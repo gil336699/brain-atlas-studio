@@ -1,6 +1,6 @@
 // The data worker: downloads and reads sections, and builds the atlas's 3D
 // surfaces, off the main thread, so the page stays responsive.
-import { loadHumanPlane } from '../data/human'
+import { loadPrimatePlane } from '../data/human'
 import { loadAtlasMeshes, meshTransferables } from '../data/meshes'
 import { loadMouseSection } from '../data/mouse'
 import { clearCache, createNet } from '../data/net'
@@ -32,7 +32,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     }
     const data = msg.species === 'mouse'
       ? await loadMouseSection(msg.index, msg.label, net, progress)
-      : await loadHumanPlane(msg.index, msg.label, net, progress)
+      : await loadPrimatePlane(msg.species, msg.index, msg.label, net, progress, { genes: msg.genes })
     if (!ctrl.signal.aborted) post({ type: 'loaded', id: msg.id, data }, transferablesOf(data))
   } catch (err) {
     if (!ctrl.signal.aborted) post({ type: 'error', id: msg.id, message: err instanceof Error ? err.message : String(err) })

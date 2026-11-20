@@ -2,8 +2,8 @@
 // sheet list. The picker, the keyboard and the address (#V-05) all read it.
 import type { DatasetId } from '../data/licenses'
 
-export type DrawingId = 'V-01' | 'V-02' | 'V-03' | 'V-04' | 'V-05' | 'V-06' | 'V-07' | 'V-08' | 'V-09' | 'V-10' | 'V-11' | 'V-13' | 'V-14' | 'V-17'
-export type DrawingGroup = 'Sections' | 'Atlas in 3D' | 'Details' | 'Diagrams' | 'Learning'
+export type DrawingId = 'V-01' | 'V-02' | 'V-03' | 'V-04' | 'V-05' | 'V-06' | 'V-07' | 'V-08' | 'V-09' | 'V-10' | 'V-11' | 'V-12' | 'V-13' | 'V-14' | 'V-15' | 'V-17' | 'V-18' | 'V-19' | 'V-20' | 'V-21' | 'V-22'
+export type DrawingGroup = 'Sections' | 'Atlas in 3D' | 'Details' | 'Diagrams' | 'Disease lens' | 'Species' | 'Time' | 'Learning'
 export interface Drawing {
   id: DrawingId
   name: string
@@ -20,6 +20,7 @@ const ATLAS3D: DatasetId[] = ['allen-ccf-2020-volume', 'allen-ccf-2020']
 export const DRAWINGS: Drawing[] = [
   { id: 'V-01', name: 'Human and mouse, side by side', group: 'Sections', about: 'Each section fitted to its pane', datasets: SECTIONS },
   { id: 'V-02', name: 'Human and mouse at one scale', group: 'Sections', about: 'Both sections at the same scale, to compare sizes', datasets: SECTIONS },
+  { id: 'V-22', name: 'Gene lens: the dopamine receptors', group: 'Sections', about: 'Where DRD1 and DRD2 are switched on in one macaque plane through the striatum', datasets: ['hmba-bg-merscope-macaque', 'hmba-bg-taxonomy'] },
   { id: 'V-04', name: 'Mapping confidence', group: 'Sections', about: 'Each cell shaded by its cell-type score', datasets: SECTIONS },
   { id: 'V-03', name: 'Key plan with section marks', group: 'Atlas in 3D', about: 'Where the mouse section sits in the brain; drag to pick another', datasets: [...ATLAS3D, 'zhuang-abca-1', 'zhuang-abca-1-ccf', 'wmb-taxonomy'] },
   { id: 'V-05', name: 'Exploded axonometric of the basal ganglia', group: 'Atlas in 3D', about: 'The parts taken apart, numbered, with a key', datasets: ATLAS3D },
@@ -31,9 +32,15 @@ export const DRAWINGS: Drawing[] = [
   { id: 'V-11', name: 'Circuit diagram: the basal ganglia loop', group: 'Diagrams', about: 'The direct, indirect and hyperdirect paths, as the classic model draws them', datasets: [] },
   { id: 'V-13', name: 'Cell mix by species', group: 'Diagrams', about: 'The striatum’s cell types in human and mouse, each square 1 %', datasets: SECTIONS },
   { id: 'V-14', name: 'Taxonomy schedule', group: 'Diagrams', about: 'Every cell type in the striatum, with counts and shares', datasets: SECTIONS },
+  { id: 'V-12', name: 'Parkinson’s lens', group: 'Disease lens', about: 'The loop when dopamine cells are lost, beside substantia nigra samples from the ASAP collection', datasets: ['asap-pmdbs', 'whb-taxonomy'] },
+  { id: 'V-18', name: 'Alzheimer’s lens', group: 'Disease lens', about: 'The caudate’s cells, donor by donor, along the course of Alzheimer’s disease (SEA-AD)', datasets: ['seaad-cah'] },
+  { id: 'V-15', name: 'Matching cell types across species', group: 'Species', about: 'The basal ganglia’s cell types in human, macaque and marmoset, from one cross-species taxonomy', datasets: ['hmba-bg-taxonomy'] },
+  { id: 'V-21', name: 'Four species at one scale', group: 'Species', about: 'Each primate’s plane with the most striatum (within a download limit), and the mouse section, side by side at one scale', datasets: [...SECTIONS, 'hmba-bg-merscope-macaque', 'hmba-bg-xenium-marmoset'] },
+  { id: 'V-19', name: 'The striatum in old age', group: 'Time', about: 'Six cell types of the mouse striatum at about 2 and about 18 months', datasets: ['zeng-aging-mouse', 'wmb-taxonomy'] },
+  { id: 'V-20', name: 'The cortex from embryo to adult', group: 'Time', about: 'The developing mouse cortex’s cell classes, one bar per mouse from embryonic day 11.5 to adult', datasets: ['dev-mouse-vis-cortex'] },
   { id: 'V-17', name: 'Learning path', group: 'Learning', about: 'A guided route through the drawings', datasets: [] },
 ]
-export const GROUP_ORDER: DrawingGroup[] = ['Sections', 'Atlas in 3D', 'Details', 'Diagrams', 'Learning']
+export const GROUP_ORDER: DrawingGroup[] = ['Sections', 'Atlas in 3D', 'Details', 'Diagrams', 'Disease lens', 'Species', 'Time', 'Learning']
 export const drawingById = (id: string): Drawing | undefined => DRAWINGS.find(d => d.id === id)
 /** The drawing after (or before) this one, in index order, wrapping around. */
 export function stepDrawing(id: DrawingId, d: number): DrawingId {

@@ -20,7 +20,9 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "index": "node scripts/build-index.mjs"
+    "index": "node scripts/build-index.mjs",
+    "disease": "node scripts/build-disease.mjs",
+    "time": "node scripts/build-time.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -3,6 +3,17 @@ export const BUCKET = 'https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com
 
 const NL = 0x0a
 
+/** fetch, tried again a few times when the connection drops (the bucket sometimes resets long sessions). */
+async function retryFetch(url, init) {
+  for (let i = 0; ; i++) {
+    try { return await fetch(url, init) } catch (err) {
+      if (i >= 5) throw err
+      console.log(`${url.slice(-60)}: ${err.cause?.code ?? err.message}, trying again (${i + 1})`)
+      await new Promise(r => setTimeout(r, 1000 * (i + 1)))
+    }
+  }
+}
+
 // Yields { line, start, end } for each line of a remote file, where start and
 // end are absolute byte offsets (end excludes the newline). If the server drops
 // the connection, reading resumes from the last whole line with a range request.
@@ -12,7 +23,7 @@ export async function* lines(path) {
   let reader = null
   let retries = 0
   const open = async () => {
-    const res = await fetch(`${BUCKET}/${path}`, base ? { headers: { Range: `bytes=${base}-` } } : {})
+    const res = await retryFetch(`${BUCKET}/${path}`, base ? { headers: { Range: `bytes=${base}-` } } : {})
     if (!(res.ok || res.status === 206) || !res.body) throw new Error(`${path}: HTTP ${res.status}`)
     reader = res.body.getReader()
     carry = new Uint8Array(0)
@@ -51,7 +62,7 @@ export async function* lines(path) {
 }
 
 export async function head(path) {
-  const res = await fetch(`${BUCKET}/${path}`, { method: 'HEAD' })
+  const res = await retryFetch(`${BUCKET}/${path}`, { method: 'HEAD' })
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
   return { path, size: Number(res.headers.get('content-length')), etag: (res.headers.get('etag') || '').replaceAll('"', '') }
 }
@@ -77,7 +88,7 @@ export function splitCSV(s) {
 
 /** Reads a small remote CSV whole, as objects keyed by the header. */
 export async function table(path) {
-  const res = await fetch(`${BUCKET}/${path}`)
+  const res = await retryFetch(`${BUCKET}/${path}`)
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
   const rows = (await res.text()).replace(/\r/g, '').trim().split('\n').map(splitCSV)
   const cols = rows[0]

@@ -4,13 +4,17 @@
 import type { DatasetId } from './licenses'
 
 export type Species = 'mouse' | 'human'
+/** Every species a section can come from: the two of the paired views, and two more primates. */
+export type AnySpecies = Species | 'macaque' | 'marmoset'
 export type LineClass = 'outline' | 'division' | 'structure' | 'ventricle' | 'region'
 
 export interface SectionLine { cls: LineClass; pts: Float32Array; closed: boolean }
 export interface SectionTag { text: string; x: number; y: number }
 
 export interface SectionData {
-  species: Species
+  species: AnySpecies
+  /** Expression of a few genes per cell, in cell order, when the plane was loaded with them. */
+  genes?: { names: string[]; values: Float32Array[] }
   label: string
   /** A short human title, such as "Section 59 of 147, 5.2 mm". */
   title: string

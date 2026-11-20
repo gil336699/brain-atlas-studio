@@ -1,10 +1,10 @@
 # Brain Atlas Studio
 
-Brain Atlas Studio is a browser app that documents the brain the way an architect documents a building: as a set of drawings. Its sections show human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels. Its 3D drawings show the mouse basal ganglia as an exploded axonometric, a plan with elevations, a see-through view and a key plan, built in your browser from the Allen mouse brain atlas and drawn as technical line drawings with pastel local colour. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas, and every drawing and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
+Brain Atlas Studio is a browser app that documents the brain the way an architect documents a building: as a set of drawings. Its sections show human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels. Its 3D drawings show the mouse basal ganglia as an exploded axonometric, a plan with elevations, a see-through view and a key plan, built in your browser from the Allen mouse brain atlas and drawn as technical line drawings with pastel local colour. Its 21 drawings run from the whole brain to single neurons, compare human, macaque, marmoset and mouse at one scale, and follow the striatum through Parkinson's, Alzheimer's, old age and development, with a gene lens for the dopamine receptors. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas, and every drawing and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
 
 **Use it online:** https://gil336699.github.io/brain-atlas-studio/
 
-The app stores no cell data. A small index file (35 KB) tells it which bytes of the atlas's tables hold each section, and the browser keeps what it downloads, so a section you have seen opens again in a tenth of a second.
+The app stores no cell data. A small index file (about 60 KB) tells it which bytes of the atlas's tables hold each section, and the browser keeps what it downloads, so a section you have seen opens again in a tenth of a second.
 
 ## Run
 
@@ -64,6 +64,13 @@ The SVG is an A3 landscape sheet at real millimetres. Each element is a named gr
 | Circuit diagram | V-11 | The basal ganglia loop as the classic rate model draws it |
 | Cell mix by species | V-13 | Unit charts of the striatum's cell types, each square 1 % |
 | Taxonomy schedule | V-14 | Every cell type in the striatum, with counts and shares |
+| Parkinson's lens | V-12 | The loop as the classic model predicts it in Parkinson's, beside real substantia nigra samples: each sample's dopamine neurons as a share of its neurons, by diagnosis |
+| Alzheimer's lens | V-18 | Six cell types in the head of the caudate, one dot per donor, against SEA-AD's disease pseudo-progression score |
+| The striatum in old age | V-19 | Six cell types of the mouse striatum at about 2 and about 18 months, each within its own group (neurons, or the other cells) |
+| The cortex from embryo to adult | V-20 | The developing mouse cortex's cell classes as stacked bars, one per mouse from embryonic day 11.5 to postnatal day 68, with birth marked and each dissection bracketed |
+| Four species at one scale | V-21 | Each primate's plane with the most striatum and the mouse section on show, side by side at one scale |
+| Gene lens | V-22 | Where DRD1 and DRD2 are switched on (about five or more transcripts) in one macaque plane through the striatum, side by side at one scale |
+| Matching cell types across species | V-15 | The 61 groups of the basal ganglia cross-species taxonomy as a schedule, with each group's share of the cells sampled in human, macaque and marmoset |
 | Learning path | V-17 | A guided route through the drawings |
 
 ### Data
@@ -78,6 +85,15 @@ The SVG is an A3 landscape sheet at real millimetres. Each element is a named gr
 | Mouse region names | Allen Mouse Brain Common Coordinate Framework, 2023-06-30 | Allen Institute terms of use (non-commercial, with citation) |
 | Mouse atlas shapes (3D) | Allen CCF annotation volume, 10 µm, 2023-06-30 | Allen Institute terms of use (non-commercial, with citation) |
 | Neuron shapes | Allen Cell Types Database, read live from its API | Allen Institute terms of use (non-commercial, with citation) |
+| Parkinson's samples | ASAP human postmortem brain sequencing collection (ASAP CRN Cloud v2.0.0), 2025-03-31 | CC BY 4.0 |
+| Cell-type names for the Parkinson's samples | Whole human brain taxonomy (Siletti et al. 2023), 2024-03-30 | CC BY-NC 4.0 |
+| Alzheimer's donors | SEA-AD caudate nucleus, 2026-08-01 (cells) and 2026-07-11 (types) | CC BY-NC 4.0 |
+| Aging mouse cells | Zeng aging mouse 10Xv3 (Jin et al. 2025), 2025-01-31, with its mapping to the whole mouse brain taxonomy, 2024-11-30 | CC BY-NC 4.0 |
+| Developing mouse cells | Developing mouse visual cortex 10X, 2026-01-31, and its taxonomy, 2026-03-31 | CC BY-NC 4.0 |
+| Macaque cells, outlines and genes | HMBA basal ganglia MERSCOPE macaque, 2026-11-01 (cells and genes) and 2025-06-30 (outlines) | CC BY-NC 4.0 |
+| Marmoset cells, outlines and genes | HMBA basal ganglia Xenium marmoset, 2026-11-01 (cells and genes) and 2025-06-30 (outlines) | CC BY-NC 4.0 |
+
+The Parkinson's and Alzheimer's drawings count cells in tables too large for a browser (the ASAP mapping file is 1.1 GB). `npm run disease` reads them once and writes `public/disease-summary.json`, about 40 KB of counts per sample or donor, with no cells, and the size and ETag of every source file it read. `npm run time` does the same for the aging and development drawings, into `public/time-summary.json` (about 20 KB). These two count files are the only data the app ships; everything else is read live.
 
 Each license was checked against the dataset's own page in the Allen Brain Cell Atlas documentation. The two non-commercial licenses carry a "!" mark on their badges.
 
@@ -149,6 +165,13 @@ The limits of this approach, honestly: the mouse region lines are as good as the
 - The 3D drawings are mouse only: the human 3D atlas is hosted without the browser access (CORS) the app needs. They show one hemisphere, sampled every 40 µm.
 - Two labels' leader lines can run close to each other or past another label's anchor. Line quality is being polished.
 - Very long dataset credits are set a little smaller in the exported title block so they stay inside it.
+- The Parkinson's samples hold few dopamine neurons (1 to 49 each), so the groups overlap; V-12 says so. One team's 16 nigra samples hold almost no neurons and are left out, as are 3 samples with fewer than 100 neurons.
+- The Alzheimer's nuclei were sorted to about 70 % neurons, so V-18 shows shares within neurons or within the other cells, never of the whole caudate.
+- In the aging data, unsorted samples hold few neurons, most of all in the dorsal striatum, and dorsal samples take in deep cortex, so V-19 takes neuron types from neuron-sorted libraries, keeps ventral and dorsal samples apart, and never draws the share of neurons.
+- V-20's bars are in age order, evenly spaced, not to a time scale; the youngest mice are whole brains (then cerebrum and brainstem), so their bars are about half meninges.
+- V-21's human plane is about 111 MB, read once and kept in the browser; its first opening takes about 25 s.
+- V-22 counts a cell as expressing a gene with about five or more transcripts; single transcripts are mostly assigned from neighbouring cells.
+- V-15's three primates were each sampled from their own dissections, so its dots compare which types each has, not exact shares. Mouse is not in that taxonomy.
 - Not yet checked: Safari and Firefox, real touch devices, a screen reader in person, and opening the SVG in Illustrator.
 
 ## Development
@@ -159,6 +182,8 @@ npm run lint      # ESLint, zero warnings allowed
 npm test          # Vitest unit tests
 npm run build     # type-check and build to dist/
 npm run index     # rebuild public/data-index.json from the atlas (about 7 minutes)
+npm run disease   # rebuild public/disease-summary.json (streams about 1.7 GB, about 5 minutes)
+npm run time      # rebuild public/time-summary.json (streams about 200 MB, 1 to 4 minutes)
 ```
 
 | Folder | What is in it |
@@ -170,15 +195,18 @@ npm run index     # rebuild public/data-index.json from the atlas (about 7 minut
 | `src/views/` | The drawing index |
 | `src/viewsDetail/` | Neurons, detail callouts and the scale ladder, built as geometry |
 | `src/viewsDiagram/` | The circuit, the cell mix and the schedule, built as geometry |
+| `src/viewsDisease/` | The Parkinson's and Alzheimer's lenses, built as geometry |
+| `src/viewsSpecies/` | Matching cell types across species, built as geometry |
+| `src/viewsTime/` | The striatum in old age and the cortex from embryo to adult, built as geometry |
 | `src/draw/` | Drawing tokens, the section drawing, the key, the stage layout and small chart helpers |
 | `src/export/` | The A3 sheets as SVG and PNG, for sections and 3D drawings |
 | `src/worker/` | The data worker and its messages |
 | `src/components/` | The stage, dialogs, badges and tooltips |
 | `src/lib/` | Small helpers |
-| `scripts/` | The index builder, its shared reader for the atlas bucket, and `check-live.sh` |
-| `public/` | The data index |
+| `scripts/` | The index builder, the disease and time summary builders, their shared reader for the atlas bucket, and `check-live.sh` |
+| `public/` | The data index and the two count summaries |
 | `test-fixtures/` | Small real rows from each table |
 
 ## License
 
-The code is under the MIT License; see [LICENSE](LICENSE). The data is not part of this repository: it is read from the Allen Brain Cell Atlas under each dataset's own license, listed above and in the app.
+The code is under the MIT License; see [LICENSE](LICENSE). The cell data is not part of this repository: it is read from the Allen Brain Cell Atlas under each dataset's own license, listed above and in the app. The two count files in `public/` (`disease-summary.json` and `time-summary.json`) hold counts derived from those datasets and keep their sources' licenses (CC BY 4.0 for the ASAP counts, CC BY-NC 4.0 for the rest), not the MIT License.

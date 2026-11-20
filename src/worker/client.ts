@@ -1,7 +1,7 @@
 // Page side of the data worker: one request per section (or per set of 3D
 // surfaces), cancellable, with progress reports.
 import type { DataIndex } from '../data/dataIndex'
-import type { SectionData, Species } from '../data/types'
+import type { AnySpecies, SectionData } from '../data/types'
 import type { Mesh } from '../geom/surface'
 import type { WorkerRequest, WorkerResponse } from './protocol'
 
@@ -52,8 +52,8 @@ export class DataClient {
     }
   }
 
-  load(species: Species, label: string, index: DataIndex, onProgress: (p: LoadProgress) => void) {
-    return this.request<SectionData>(id => ({ type: 'load', id, species, label, index }), onProgress)
+  load(species: AnySpecies, label: string, index: DataIndex, onProgress: (p: LoadProgress) => void, opts: { genes?: boolean } = {}) {
+    return this.request<SectionData>(id => ({ type: 'load', id, species, label, index, genes: opts.genes }), onProgress)
   }
 
   meshes(index: DataIndex, onProgress: (p: LoadProgress) => void) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LabelVolume } from '../data/volume'
 import { finishMesh, structureMesh } from '../geom/surface'
 import { camera } from './engine'
-import { chainLinks, computeLineArt, sliceMesh } from './lineart'
+import { chainLinks, computeLineArt, lengthFlat, sliceMesh, smoothFlat, trimHooks } from './lineart'
 
 const adjOf = (links: [number, number][]) => {
   const adj = new Map<number, number[]>()
@@ -42,5 +42,23 @@ describe('line art', () => {
     const length = outline.lines.reduce((acc, pl) => { let t = 0; for (let k = 2; k < pl.length; k += 2) t += Math.hypot(pl[k]! - pl[k - 2]!, pl[k + 1]! - pl[k - 1]!); return acc + t }, 0)
     // Smoothed normals put the rim just behind itself and lost about a fifth of it.
     expect(length).toBeGreaterThan(0.9 * (Math.PI + 2) * r * 40)
+  })
+  it('trims a hook that doubles back at a line end, and leaves a plain line alone', () => {
+    // A straight run of 20 units with a 2-unit hook bent back at its start.
+    const run = [1, 1.5, 0, 0]
+    for (let x = 1; x <= 20; x++) run.push(x, 0)
+    const t = trimHooks(run, 4, 0.2)
+    expect(t[0]).toBe(0); expect(t[1]).toBe(0)
+    expect(lengthFlat(t)).toBeCloseTo(20, 6)
+    const plain = [0, 0, 5, 0, 10, 0, 15, 0, 20, 0]
+    expect(trimHooks(plain, 4, 0.2)).toEqual(plain)
+  })
+  it('smooths a zigzag without moving its ends', () => {
+    const zig: number[] = []
+    for (let x = 0; x <= 20; x++) zig.push(x, x % 2 ? 1 : -1)
+    const sm = smoothFlat(zig, 3)
+    expect([sm[0], sm[1], sm[sm.length - 2], sm[sm.length - 1]]).toEqual([zig[0], zig[1], zig[zig.length - 2], zig[zig.length - 1]])
+    const mid = sm.slice(8, 34).filter((_, i) => i % 2 === 1)
+    expect(Math.max(...mid.map(Math.abs))).toBeLessThan(0.3)
   })
 })

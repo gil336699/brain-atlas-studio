@@ -177,7 +177,9 @@ const NOTE_MM = { size: 2.2, step: 2.9, perChar: 1.12 }
 export function paneHead(layout: SheetLayout, pane: SheetPane): { y: number; notes: { text: string; y: number }[] } {
   if (layout.view !== 'confidence') return { y: pane.rect.y - 4, notes: [] }
   const s = pane.section
-  const lines = wrapLabel(`${SCORE_NOTE[s.species]} ${scoreLine(s.species, confidenceStats(s))}.`, pane.rect.w, t => t.length * NOTE_MM.perChar)
+  // Macaque and marmoset are typed like human (MapMyCells), so they share its score note.
+  const sp = s.species === 'mouse' ? 'mouse' : 'human'
+  const lines = wrapLabel(`${SCORE_NOTE[sp]} ${scoreLine(sp, confidenceStats(s))}.`, pane.rect.w, t => t.length * NOTE_MM.perChar)
   const last = pane.rect.y - 2
   const notes = lines.map((text, k) => ({ text, y: last - (lines.length - 1 - k) * NOTE_MM.step }))
   return { y: notes[0]!.y - 4.4, notes }

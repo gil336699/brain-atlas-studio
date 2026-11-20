@@ -11,7 +11,7 @@ export interface DatasetInfo {
   title: string
   /** A few words for badges, such as "Mouse cells". */
   short: string
-  species: 'mouse' | 'human'
+  species: 'mouse' | 'human' | 'macaque' | 'marmoset'
   release: string
   license: LicenseKind
   licenseLabel: string
@@ -34,6 +34,13 @@ export type DatasetId =
   | 'allen-cell-types-mouse'
   | 'hmba-bg-merscope-human'
   | 'hmba-bg-taxonomy'
+  | 'asap-pmdbs'
+  | 'whb-taxonomy'
+  | 'seaad-cah'
+  | 'zeng-aging-mouse'
+  | 'dev-mouse-vis-cortex'
+  | 'hmba-bg-merscope-macaque'
+  | 'hmba-bg-xenium-marmoset'
 
 const NOTE: Record<LicenseKind, string> = {
   'cc-by': 'Free to reuse, also commercially, with credit.',
@@ -139,6 +146,83 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     citation: 'Allen Institute for Brain Science (2015). Allen Cell Types Database [dataset]. Available from celltypes.brain-map.org. Gouwens NW, Sorensen SA, Berg J, et al. Classification of electrophysiological and morphological neuron types in the mouse visual cortex. Nature Neuroscience 22, 1182–1195 (2019).',
     source: 'https://celltypes.brain-map.org/',
   }),
+  'asap-pmdbs': entry('asap-pmdbs', {
+    cite: 'ASAP CRN Cloud PMDBS scRNAseq Collection v2.0.0, 2024, doi:10.5281/zenodo.14373048',
+    title: 'ASAP human postmortem brain sequencing collection (Parkinson’s)',
+    short: 'Parkinson’s samples',
+    species: 'human',
+    release: '2025-03-31 (counted 2026-11-20)',
+    license: 'cc-by',
+    credit: 'Aligning Science Across Parkinson’s (ASAP) Collaborative Research Network (the nigra samples drawn are from Team Lee), with The Michael J. Fox Foundation and the Allen Institute for Brain Science',
+    citation: 'Hafler D, Zhang L, Lee M, et al. ASAP CRN Cloud PMDBS scRNAseq Collection v2.0.0 (2024). doi:10.5281/zenodo.14373048. Part of ASAP CRN Cloud Release v2.0.0, doi:10.5281/zenodo.14270014. Mapped to the whole human brain taxonomy with MapMyCells by the Allen Institute for Brain Science.',
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/ASAP-PMDBS_dataset.html',
+  }),
+  'whb-taxonomy': entry('whb-taxonomy', {
+    cite: 'Siletti et al., Science 2023, doi:10.1126/science.add7046',
+    title: 'Whole human brain taxonomy (cell-type names for the Parkinson’s samples)',
+    short: 'Human cell-type names',
+    species: 'human',
+    release: '2024-03-30',
+    license: 'cc-by-nc',
+    credit: 'Siletti et al. and the Allen Institute for Brain Science',
+    citation: 'Siletti K, Hodge R, Mossi Albiach A, et al. Transcriptomic diversity of cell types across the adult human brain. Science 382, eadd7046 (2023).',
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/WHB-taxonomy.html',
+  }),
+  'seaad-cah': entry('seaad-cah', {
+    cite: 'SEA-AD Caudate Nucleus [dataset], 2026; method: Gabitto et al., Nat Neurosci 2024, doi:10.1038/s41593-024-01774-5',
+    title: 'SEA-AD caudate nucleus, single nuclei and neuropathology (Alzheimer’s)',
+    short: 'Alzheimer’s donors',
+    species: 'human',
+    release: '2026-08-01 (donors, libraries, pathology), 2026-07-11 (cell types), counted 2026-11-20',
+    license: 'cc-by-nc',
+    credit: 'Seattle Alzheimer’s Disease Brain Cell Atlas (SEA-AD) consortium: Allen Institute for Brain Science, University of Washington and Kaiser Permanente Washington Health Research Institute',
+    citation: 'Allen Institute for Brain Science (2026). SEA-AD Caudate Nucleus [dataset]. Available from brain-map.org/consortia/sea-ad. Pseudo-progression score after Gabitto MI, Travaglini KJ, Rachleff VM, et al. Integrated multimodal cell atlas of Alzheimer’s disease. Nature Neuroscience 27, 2366–2383 (2024).',
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/SEA-AD-CaH-10X.html',
+  }),
+  'zeng-aging-mouse': entry('zeng-aging-mouse', {
+    cite: 'Jin et al., Nature 2025, doi:10.1038/s41586-024-08350-8',
+    title: 'Aging mouse brain, single cells from young adult and old mice (Zeng lab)',
+    short: 'Aging mouse cells',
+    species: 'mouse',
+    release: '2025-01-31 (libraries and donors), 2024-11-30 (cell types), counted 2026-11-20',
+    license: 'cc-by-nc',
+    credit: 'Allen Institute for Brain Science (Hongkui Zeng)',
+    citation: 'Jin K, Yao Z, van Velthoven CTJ, et al. Brain-wide cell-type-specific transcriptomic signatures of healthy ageing in mice. Nature 638, 182–196 (2025).',
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/Zeng_Aging_Mouse_dataset.html',
+  }),
+  'dev-mouse-vis-cortex': entry('dev-mouse-vis-cortex', {
+    cite: 'Gao et al., Nature 2025, doi:10.1038/s41586-025-09644-1',
+    title: 'Developing mouse visual cortex, single cells from embryo to adult, with its taxonomy',
+    short: 'Developing mouse cells',
+    species: 'mouse',
+    release: '2026-01-31 (libraries and donors), 2026-03-31 (cell types), counted 2026-11-20',
+    license: 'cc-by-nc',
+    credit: 'Allen Institute for Brain Science',
+    citation: 'Gao Y, van Velthoven CTJ, Lee C, et al. Nature 647, 127–142 (2025). doi:10.1038/s41586-025-09644-1. Allen Institute for Brain Science (2026). Developing Mouse Visual Cortex [dataset], Allen Brain Cell Atlas.',
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/Dev-Mouse-Vis-Cortex-dataset.html',
+  }),
+  'hmba-bg-merscope-macaque': entry('hmba-bg-merscope-macaque', {
+    cite: 'Hewitt et al., Cell 2026, doi:10.1016/j.cell.2026.10.023',
+    title: 'Macaque basal ganglia MERSCOPE (BICAN Human and Mammalian Brain Atlas)',
+    short: 'Macaque cells and outlines',
+    species: 'macaque',
+    release: '2026-11-01 (cells), 2025-06-30 (outlines)',
+    license: 'cc-by-nc',
+    credit: 'Allen Institute for Brain Science',
+    citation: HEWITT_2026,
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/HMBA-Spatial-BG.html',
+  }),
+  'hmba-bg-xenium-marmoset': entry('hmba-bg-xenium-marmoset', {
+    cite: 'Hewitt et al., Cell 2026, doi:10.1016/j.cell.2026.10.023',
+    title: 'Marmoset basal ganglia Xenium (BICAN Human and Mammalian Brain Atlas)',
+    short: 'Marmoset cells and outlines',
+    species: 'marmoset',
+    release: '2026-11-01 (cells), 2025-06-30 (outlines)',
+    license: 'cc-by-nc',
+    credit: 'Allen Institute for Brain Science',
+    citation: HEWITT_2026,
+    source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/HMBA-Spatial-BG.html',
+  }),
   'hmba-bg-merscope-human': entry('hmba-bg-merscope-human', {
     cite: 'Hewitt et al., Cell 2026, doi:10.1016/j.cell.2026.10.023',
     title: 'Human basal ganglia MERSCOPE (BICAN Human and Mammalian Brain Atlas)',
@@ -154,7 +238,7 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
   'hmba-bg-taxonomy': entry('hmba-bg-taxonomy', {
     cite: 'Johansen et al., Cell 2026, doi:10.1016/j.cell.2026.10.012',
     title: 'Basal ganglia cross-species taxonomy (cell-type names)',
-    short: 'Human cell-type names',
+    short: 'Cross-species cell-type names',
     species: 'human',
     release: '2026-10-31',
     license: 'cc-by-nc',
