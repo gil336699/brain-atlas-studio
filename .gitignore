@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+.env*
+local/
+*.svg.download
+.DS_Store

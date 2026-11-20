@@ -1,0 +1,6 @@
+cell_label,Neighborhood,Neighborhood_bootstrapping_probability,Neighborhood_entropy,Class,Class_bootstrapping_probability,Class_entropy,Subclass,Subclass_bootstrapping_probability,Subclass_entropy,Group,Group_bootstrapping_probability,Group_entropy,Cluster,Cluster_bootstrapping_probability,Cluster_entropy,hierarchy_consistent,cluster_alias
+1315611012_1-20250227,Nonneuron,1.0,0.0,OPC-Oligo,1.0,0.0,Oligodendrocyte,1.0,0.0,Oligo OPALIN,1.0,0.0,Human-1,1.0,0.0,True,Human-1
+1315611012_2-20250227,Nonneuron,1.0,0.0,Immune,0.95,0.1985152433458726,Microglia,0.95,0.1985152433458726,Microglia,0.95,0.1985152433458726,Human-532,0.85,0.5181862130502128,True,Human-532
+1315611012_3-20250227,Nonneuron,1.0,0.0,OPC-Oligo,1.0,0.0,Oligodendrocyte,1.0,0.0,Oligo OPALIN,0.94,0.22696752250060448,Human-1,0.84,0.5455199975066201,True,Human-1
+1315611012_4-20250227,Nonneuron,1.0,0.0,OPC-Oligo,0.95,0.1985152433458726,Oligodendrocyte,0.95,0.1985152433458726,Oligo PLEKHG1,0.55,1.1178551003352661,Human-12,0.52,1.368168657390376,True,Human-12
+1315611012_5-20250227,Nonneuron,1.0,0.0,OPC-Oligo,0.92,0.3089109846691023,Oligodendrocyte,0.92,0.3089109846691023,Oligo PLEKHG1,0.87,0.5031445167030266,Human-12,0.87,0.5509480840320596,True,Human-12

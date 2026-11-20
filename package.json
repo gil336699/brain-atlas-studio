@@ -1,0 +1,45 @@
+{
+  "name": "brain-atlas-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Explore, learn from and draw the brain's cell atlas, with human and mouse side by side, from live open data.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://gil336699.github.io/brain-atlas-studio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gil336699/brain-atlas-studio.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "index": "node scripts/build-index.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^8.3.8",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.0"
+  }
+}

@@ -1,0 +1,159 @@
+/* Brain Atlas Studio. Apple Liquid Glass look: system font, glass only on the
+   floating bar, concentric corners (panel 26, group 14, controls pill),
+   light and dark. Drawings sit on white paper in both themes, like a sheet
+   on a desk. All tokens live here. */
+:root {
+  color-scheme: light dark;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --step--1: 0.8125rem;
+  --step-0: 0.9375rem;
+  --step-1: 1.125rem;
+  --r-panel: 26px;
+  --r-group: 14px;
+  --r-ctl: 999px;
+  --bg: #F2F2F5;
+  --ink: #1D1D1F;
+  --sub: #5E5E63;
+  --line: #D2D2D7;
+  --fill: #FFFFFF;
+  --fill-2: #E8E8ED;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-edge: rgba(0, 0, 0, 0.08);
+  --accent: #B3241B;
+  --link: #0066CC;
+  --focus: #0066CC;
+  --ok-bg: #E7F2E9; --ok-fg: #1E6B33; --ok-edge: #B7D8BE;
+  --nc-bg: #FFF0D9; --nc-fg: #8A4B00; --nc-edge: #E9C48C;
+  --unk-bg: #EEEEF0; --unk-fg: #55555A; --unk-edge: #A1A1A6;
+  --paper: #FFFFFF;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1C1C1E;
+    --ink: #F2F2F7;
+    --sub: #AEAEB2;
+    --line: #3A3A3C;
+    --fill: #2C2C2E;
+    --fill-2: #3A3A3C;
+    --glass: rgba(44, 44, 46, 0.72);
+    --glass-edge: rgba(255, 255, 255, 0.10);
+    --link: #4DA3FF;
+    --focus: #4DA3FF;
+    --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  }
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 var(--step-0)/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+button, select, input { font: inherit; color: inherit; }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.app { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
+
+/* Floating glass bar: the only glass layer. */
+.topbar { margin: 10px 12px 0; padding: 8px 10px; border-radius: var(--r-panel); background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--glass-edge); box-shadow: var(--shadow); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; position: relative; z-index: 5; }
+@media (prefers-reduced-transparency: reduce) { .topbar { background: var(--fill); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-contrast: more) { .topbar { background: var(--fill); border-color: var(--ink); } }
+.brand { display: flex; flex-direction: column; line-height: 1.2; padding: 0 6px; margin-right: auto; }
+.brand h1 { margin: 0; font-size: var(--step-0); font-weight: 700; }
+.brand span { font-size: var(--step--1); color: var(--sub); }
+/* Export, Credits and Help wrap together, never one button alone. */
+.actions { display: flex; align-items: center; gap: 8px; }
+.group { display: flex; align-items: center; gap: 8px; background: color-mix(in srgb, var(--fill-2) 70%, transparent); border-radius: var(--r-group); padding: 4px 8px; }
+.group > .k { font-size: var(--step--1); color: var(--sub); white-space: nowrap; }
+.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-ctl); background: var(--fill-2); border: 0; margin: 0; }
+.seg label { position: relative; display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--r-ctl); font-size: var(--step--1); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--fill); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn { min-height: 28px; padding: 0 14px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--fill); font-size: var(--step--1); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--sub); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.icon { width: 28px; padding: 0; display: inline-grid; place-items: center; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+input[type=range] { accent-color: var(--accent); width: clamp(90px, 14vw, 200px); min-height: 28px; }
+select { min-height: 28px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--fill); padding: 0 10px; font-size: var(--step--1); max-width: 240px; }
+.count { font-size: var(--step--1); font-variant-numeric: tabular-nums; min-width: 8ch; text-align: right; white-space: nowrap; }
+/* Phones: every group takes the full width; labels sit above their controls. */
+@media (max-width: 440px) {
+  .topbar { gap: 8px; }
+  .topbar > .group, .seg { width: 100%; }
+  .group { flex-wrap: wrap; }
+  .group > .k { flex-basis: 100%; }
+  .group input[type=range] { flex: 1 1 60px; width: auto; min-width: 60px; }
+  .group select { flex: 1 1 0; min-width: 0; max-width: none; }
+  .seg label { flex: 1 1 0; justify-content: center; padding: 0 6px; }
+}
+@media (max-width: 640px) { .app { height: auto; min-height: 100%; } }
+
+/* Stage: the drawing fills the window; panes are white sheets. */
+/* Short windows scroll rather than squeeze the drawing below 420 px. */
+.stage { position: relative; margin: 10px 12px; border-radius: var(--r-group); overflow: hidden; background: var(--paper); border: 1px solid var(--line); min-height: 420px; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pane-ui { position: absolute; pointer-events: none; }
+.pane-head { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; color: #1D1D1F; }
+.pane-title { margin: 0; font-size: var(--step--1); font-weight: 700; line-height: 1.45; }
+.pane-head .t { font-size: var(--step--1); color: #5E5E63; }
+.pane-head .badge-wrap { pointer-events: auto; }
+/* The key: HTML, so it wraps on narrow windows and screen readers can read it. */
+.legend { position: absolute; right: 12px; bottom: 8px; max-width: calc(100% - 24px); margin: 0; padding: 0; list-style: none;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 16px; font-size: 12px; line-height: 1.4; color: #1D1D1F; pointer-events: none; }
+.legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.legend .quiet { color: #5E5E63; }
+.loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 80%); background: #FFFFFF; color: #1D1D1F; border: 1px solid #D2D2D7; border-radius: var(--r-group); padding: 12px 14px; box-shadow: var(--shadow); font-size: var(--step--1); pointer-events: auto; }
+.bar { height: 6px; border-radius: 3px; background: #E8E8ED; overflow: hidden; margin: 8px 0 4px; }
+.bar i { display: block; height: 100%; background: #B3241B; transition: width 120ms linear; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+.error { color: #8A1C14; }
+
+/* License badges: words and shape carry the meaning, not color alone. */
+.lic { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--r-ctl); font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; line-height: 1.5; }
+.lic-cc-by { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-edge); }
+/* Both non-commercial licenses share the warning mark. */
+.lic-cc-by-nc, .lic-allen-terms { background: var(--nc-bg); color: var(--nc-fg); border-color: var(--nc-edge); }
+.lic-cc-by-nc::before, .lic-allen-terms::before { content: "!"; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--nc-fg); color: #FFFFFF; font-size: 10px; }
+.lic-not-confirmed { background: var(--unk-bg); color: var(--unk-fg); border: 1px dashed var(--unk-edge); }
+/* Badge buttons look compact but take a 30 px tall tap area. */
+button.lic { cursor: pointer; position: relative; min-height: 24px; }
+button.lic::after { content: ""; position: absolute; inset: -4px -2px; }
+
+/* Title block: a ruled strip, part of the drawing. */
+.titleblock { margin: 0 12px 12px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 2.6fr); border: 1px solid var(--ink); border-radius: 4px; background: var(--paper); color: #1D1D1F; font-size: var(--step--1); }
+.titleblock > div { padding: 6px 10px; border-left: 1px solid #D2D2D7; min-width: 0; }
+.titleblock > div:first-child { border-left: 0; }
+.tb-k { display: block; color: #5E5E63; font-size: 11.5px; }
+.tb-badges { display: flex; flex-wrap: wrap; gap: 8px 4px; margin-top: 4px; }
+.tb-item { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
+.tb-credit { color: #5E5E63; margin-top: 2px; }
+@media (max-width: 760px) {
+  .titleblock { grid-template-columns: 1fr; }
+  .titleblock > div { border-left: 0; border-top: 1px solid #D2D2D7; }
+  .titleblock > div:first-child { border-top: 0; }
+  .brand { margin-right: 0; width: 100%; }
+}
+
+/* Dialogs */
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.32); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.dialog { width: min(760px, 100%); max-height: min(86vh, 900px); overflow: auto; background: var(--fill); color: var(--ink); border-radius: var(--r-panel); box-shadow: var(--shadow); padding: 20px 22px; border: 1px solid var(--glass-edge); }
+.dialog h2 { margin: 0 0 4px; font-size: var(--step-1); }
+.dialog .lede { color: var(--sub); margin: 0 0 14px; font-size: var(--step--1); }
+.dialog table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+.dialog th, .dialog td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.dialog th { color: var(--sub); font-weight: 600; }
+.dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.dialog dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: var(--step--1); margin: 0; }
+.dialog dt { color: var(--sub); }
+.dialog dd { margin: 0; }
+.steps { margin: 0; padding-left: 1.3em; }
+.steps li { margin: 4px 0; }
+kbd { font: 600 12px var(--font); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; background: var(--fill-2); }
+
+/* Custom tooltips: quick, keyboard friendly, never native. */
+.tip { position: fixed; z-index: 80; max-width: 280px; background: #1D1D1F; color: #FFFFFF; font-size: 12.5px; line-height: 1.35; padding: 6px 9px; border-radius: 10px; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
+.tip kbd { background: #3A3A3C; border-color: #555; color: #FFFFFF; margin-left: 6px; }
+@media (prefers-color-scheme: dark) { .tip { background: #F2F2F7; color: #1D1D1F; } .tip kbd { background: #E5E5EA; color: #1D1D1F; border-color: #C7C7CC; } }
