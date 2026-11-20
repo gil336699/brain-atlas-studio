@@ -90,7 +90,11 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: number, fillHref: string | null): string {
   const X = (x: number) => f2(ox + x * k), Y = (y: number) => f2(oy + y * k)
   const out: string[] = []
-  if (fillHref) out.push(`<g id="local-colour-and-shade"><image x="${f2(ox)}" y="${f2(oy)}" width="${f2(b.W * k)}" height="${f2(b.H * k)}" preserveAspectRatio="none" href="${fillHref}" xlink:href="${fillHref}"/></g>`)
+  // Group ids must be unique in a file: a layer with fills, lines and dots gets
+  // one group of each, named for what it holds.
+  const used = new Set<string>()
+  const uid = (want: string, alt: string) => { let u = used.has(want) ? alt : want, n = 2; while (used.has(u)) u = `${alt}-${n++}`; used.add(u); return u }
+  if (fillHref) out.push(`<g id="${uid('local-colour-and-shade', 'local-colour-and-shade')}"><image x="${f2(ox)}" y="${f2(oy)}" width="${f2(b.W * k)}" height="${f2(b.H * k)}" preserveAspectRatio="none" href="${fillHref}" xlink:href="${fillHref}"/></g>`)
   const shapes = new Map<string, string[]>()
   for (const sh of b.shapes ?? []) {
     let d = `M${X(sh.pts[0]!)} ${Y(sh.pts[1]!)}`
@@ -99,7 +103,7 @@ export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: num
     l.push(`<path d="${d}Z" fill="${sh.fill}"${sh.stroke ? ` stroke="${sh.stroke}" stroke-width="${ISO_MM[sh.pen ?? 1]}"${sh.dash ? ` stroke-dasharray="${sh.dash.map(v => f2(v * k)).join(' ')}"` : ''}` : ''}/>`)
     shapes.set(sh.layer, l)
   }
-  for (const [id, paths] of shapes) out.push(`<g id="${esc(id)}">${paths.join('')}</g>`)
+  for (const [id, paths] of shapes) out.push(`<g id="${uid(esc(id), `${esc(id)}-fills`)}">${paths.join('')}</g>`)
   const layers = new Map<string, string[]>()
   for (const s of b.strokes) {
     if (!s.pts.length) continue
@@ -110,14 +114,14 @@ export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: num
     l.push(path)
     layers.set(s.layer, l)
   }
-  for (const [id, paths] of layers) out.push(`<g id="${esc(id)}">${paths.join('')}</g>`)
+  for (const [id, paths] of layers) out.push(`<g id="${uid(esc(id), `${esc(id)}-lines`)}">${paths.join('')}</g>`)
   const dots = new Map<string, string[]>()
   for (const d of b.dots ?? []) {
     const l = dots.get(d.layer) ?? []
     l.push(d.ring ? `<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="${f2(d.r * k)}" fill="none" stroke="${d.color}" stroke-width="${f2(Math.max(0.5, d.r * 0.35) * k)}"/>` : `<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="${f2(d.r * k)}" fill="${d.color}"/>`)
     dots.set(d.layer, l)
   }
-  for (const [id, cs] of dots) out.push(`<g id="${esc(id)}">${cs.join('')}</g>`)
+  for (const [id, cs] of dots) out.push(`<g id="${uid(esc(id), `${esc(id)}-dots`)}">${cs.join('')}</g>`)
   const font = 'font-family="Helvetica, Arial, sans-serif"'
   const t: string[] = []
   for (const l of b.labels) {
@@ -125,7 +129,7 @@ export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: num
     t.push(`<path d="M${X(l.ax)} ${Y(l.ay)}L${X(ex + (l.side === 'right' ? -10 : 10))} ${Y(l.ly)}L${X(ex)} ${Y(l.ly)}" fill="none" stroke="${INK}" stroke-width="${ISO_MM[1]}"/><circle cx="${X(l.ax)}" cy="${Y(l.ay)}" r="0.5" fill="${INK}"/>`)
     l.lines.forEach((line, q) => t.push(`<text x="${X(l.lx)}" y="${Y(l.ly + q * l.lineH + 4)}" font-size="${f2(12.5 * k)}"${l.weight > 500 ? ' font-weight="700"' : ''}${l.side === 'right' ? '' : ' text-anchor="end"'} fill="${l.color}">${esc(line)}</text>`))
   }
-  if (t.length) out.push(`<g id="labels" ${font}>${t.join('')}</g>`)
+  if (t.length) out.push(`<g id="${uid('labels', 'labels')}" ${font}>${t.join('')}</g>`)
   const kn: string[] = []
   for (const n of b.keynotes) {
     if (Number.isFinite(n.ax)) {
@@ -134,16 +138,16 @@ export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: num
     }
     kn.push(`<circle cx="${X(n.x)}" cy="${Y(n.y)}" r="${f2(9 * k)}" fill="${n.filled ? ACCENT : PAPER}" stroke="${n.filled ? ACCENT : INK}" stroke-width="${ISO_MM[2]}"/><text x="${X(n.x)}" y="${Y(n.y + 4)}" font-size="${f2(11 * k)}" font-weight="700" text-anchor="middle" fill="${n.filled ? '#FFFFFF' : INK}">${n.n}</text>`)
   }
-  if (kn.length) out.push(`<g id="keynotes" ${font}>${kn.join('')}</g>`)
+  if (kn.length) out.push(`<g id="${uid('keynotes', 'keynotes')}" ${font}>${kn.join('')}</g>`)
   const mk: string[] = []
   for (const m of b.marks) {
     const sg = m.toward === 'left' ? -1 : 1
     mk.push(`<circle cx="${X(m.x)}" cy="${Y(m.y)}" r="${f2(11 * k)}" fill="${PAPER}" stroke="${INK}" stroke-width="${ISO_MM[2]}"/><path d="M${X(m.x - 11)} ${Y(m.y)}H${X(m.x + 11)}" stroke="${INK}" stroke-width="${ISO_MM[2]}"/><path d="M${X(m.x + 11 * sg)} ${Y(m.y - 6)}L${X(m.x + 20 * sg)} ${Y(m.y)}L${X(m.x + 11 * sg)} ${Y(m.y + 6)}Z" fill="${INK}"/><text x="${X(m.x)}" y="${Y(m.y - 2)}" font-size="${f2(10 * k)}" font-weight="700" text-anchor="middle">${esc(m.letter)}</text><text x="${X(m.x)}" y="${Y(m.y + 9)}" font-size="${f2(8 * k)}" text-anchor="middle" fill="${SUB}">${esc(m.sheet)}</text>`)
   }
-  if (mk.length) out.push(`<g id="section-marks" ${font} fill="${INK}">${mk.join('')}</g>`)
+  if (mk.length) out.push(`<g id="${uid('section-marks', 'section-marks')}" ${font} fill="${INK}">${mk.join('')}</g>`)
   const tx: string[] = []
   for (const s of b.texts) tx.push(`<text x="${X(s.x)}" y="${Y(s.y + s.size * 0.35)}" font-size="${f2(s.size * k)}"${(s.weight ?? 400) > 500 ? ' font-weight="700"' : ''}${s.align === 'center' ? ' text-anchor="middle"' : s.align === 'right' ? ' text-anchor="end"' : ''} fill="${s.color ?? INK}">${esc(s.text)}</text>`)
-  if (tx.length) out.push(`<g id="notes" ${font}>${tx.join('')}</g>`)
+  if (tx.length) out.push(`<g id="${uid('notes', 'notes')}" ${font}>${tx.join('')}</g>`)
   // Scale bars in true millimetres of tissue at this magnification.
   const sb: string[] = []
   for (const s of b.scales) {
@@ -151,7 +155,7 @@ export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: num
     for (let q = 0; q < 4; q++) sb.push(`<rect x="${X(x + (q * w) / 4)}" y="${Y(y - 3)}" width="${f2((w / 4) * k)}" height="${f2(6 * k)}" fill="${q % 2 ? PAPER : INK}"/>`)
     sb.push(`<rect x="${X(x)}" y="${Y(y - 3)}" width="${f2(w * k)}" height="${f2(6 * k)}" fill="none" stroke="${INK}" stroke-width="0.18"/><text x="${X(x)}" y="${Y(y + 16)}" font-size="2.6" text-anchor="middle">0</text><text x="${X(x + w)}" y="${Y(y + 16)}" font-size="2.6" text-anchor="middle">${lengthLabel(L)}</text>`)
   }
-  if (sb.length) out.push(`<g id="scale-bar" ${font} fill="${INK}">${sb.join('')}</g>`)
+  if (sb.length) out.push(`<g id="${uid('scale-bar', 'scale-bar')}" ${font} fill="${INK}">${sb.join('')}</g>`)
   void mag; void FONT
   return out.join('\n')
 }

@@ -145,6 +145,11 @@ export function sectionGroupsSVG(d: SectionData, T: Transform, focus: GroupKey[]
 }
 
 /** The title block: project, drawing, scale and date at the left; one row per dataset (license, title, release, credit) at the right. */
+/** Room for a dataset row's text in the title block, mm: the right two thirds, less the key column. */
+const ROW_MM = (SHEET.w - 2 * SHEET.margin) * (2 / 3) - 36
+/** A dataset row's type size, mm: 2.1, or smaller (not under 1.6) so a long credit and citation stay inside the block. */
+export const rowSize = (val: string) => Math.max(1.6, Math.min(2.1, ROW_MM / (val.length * 0.53)))
+
 export function titleBlockSVG(rows: [string, string][]): string {
   // Title block: a ruled strip across the bottom of the sheet.
   const { w, h, margin, titleH } = SHEET
@@ -159,8 +164,8 @@ export function titleBlockSVG(rows: [string, string][]): string {
     const x = margin + 3 + col * colW, y = ty + 7 + row * (col ? step1 : 8.2)
     // Every dataset row's license key is bold, whatever the license is called.
     const strong = col === 1
-    const size = col ? 2.1 : 2.5
-    tb.push(`<text x="${f(x)}" y="${f(y)}" font-size="2.2"${strong ? ' font-weight="700"' : ''} fill="${strong ? INK : SUB}">${esc(key)}</text><text x="${f(x + (col ? 30 : 20))}" y="${f(y)}" font-size="${size}">${esc(val)}</text>`)
+    const size = col ? rowSize(val) : 2.5
+    tb.push(`<text x="${f(x)}" y="${f(y)}" font-size="2.2"${strong ? ' font-weight="700"' : ''} fill="${strong ? INK : SUB}">${esc(key)}</text><text x="${f(x + (col ? 30 : 20))}" y="${f(y)}" font-size="${f(size)}">${esc(val)}</text>`)
   })
   tb.push(`<line x1="${f(margin + colW)}" y1="${f(ty)}" x2="${f(margin + colW)}" y2="${f(ty + titleH)}" stroke="${INK}" stroke-width="0.25"/>`)
   return `<g id="title-block" font-family="Helvetica, Arial, sans-serif" fill="${INK}">${tb.join('')}</g>`

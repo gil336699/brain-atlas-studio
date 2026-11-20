@@ -17,7 +17,14 @@ The basal ganglia in 3D, at the scale of single neurons, and as diagrams.
 - Cell mix by species (V-13): the striatum's cell types in human and mouse as unit charts, each square 1 %, readable in grey.
 - Taxonomy schedule (V-14): every cell type in the striatum with its group, count and share, as tables.
 - Learning path (V-17): a guided route through the drawings, with a question at each step.
-- Every exported title block now cites each dataset's paper with its DOI, as the Allen citation policy asks.
+- Every exported title block now cites each dataset's paper with its DOI, as the Allen citation policy asks. Long credits shrink a little to stay inside the block.
+- Checked by a neuroscience fact-check and a code review before release (22 findings, all fixed):
+  - The circuit credits the hyperdirect path to Nambu, Tokuno and Takada (2002), and in Parkinson's mode says the classic model makes no prediction for it.
+  - The cell mix says that eccentric spiny neurons (about 2 % of striatal cells) are counted with other neurons, and that the two species' shares compare in direction, not exact percentages. A section with no striatum now says so instead of "Neurons 0 %".
+  - The scale ladder's frame 4 is "A cortical neuron, for scale", with its specimen and size, and each arrow's magnification belongs to its own two frames even when a frame is empty.
+  - The V-09 export draws the detail frame at the sheet's magnification (it was about 35 % too large), and exports name the section, plane and specimens they show.
+  - The two neurons load on their own, so one that fails no longer blocks the other; "Try again" retries what failed; the taxonomy schedule shows load errors.
+  - Each drawing has a full text alternative for screen readers, text stays readable on phones, and SVG exports give every layer its own name.
 
 ## 0.1.0 2026-11-20
 

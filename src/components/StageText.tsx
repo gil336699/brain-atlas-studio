@@ -29,13 +29,13 @@ function Schedule({ d, caption }: { d: SectionData; caption: string }) {
         {rows.map(r => (
           <tr key={r.subclass}><td><Mark g={r.mark} /></td><td>{r.subclass}</td><td>{r.group}</td><td className="num">{r.count.toLocaleString('en-US')}</td><td className="num">{(r.share * 100).toFixed(1)} %</td></tr>
         ))}
-        {rest.types > 0 && <tr className="rest"><td /><td colSpan={2}>{rest.types} more types, each under 0.3 %</td><td className="num">{rest.count.toLocaleString('en-US')}</td><td className="num">{((rest.count / Math.max(1, total)) * 100).toFixed(1)} %</td></tr>}
+        {rest.types > 0 && <tr className="rest"><td /><td colSpan={2}>{rest.types} more types, each under 0.3 %</td><td className="num">{rest.count.toLocaleString('en-US')}</td><td className="num">{(rest.share * 100).toFixed(1)} %</td></tr>}
       </tbody>
     </table>
   )
 }
 
-export function StageSchedule({ human, mouse, load, datasets, onCredits }: { human: SectionData | null; mouse: SectionData | null; load: PaneLoad; datasets: DatasetId[]; onCredits: () => void }) {
+export function StageSchedule({ human, mouse, load, datasets, onCredits, onRetry }: { human: SectionData | null; mouse: SectionData | null; load: PaneLoad; datasets: DatasetId[]; onCredits: () => void; onRetry: () => void }) {
   return (
     <main className="stage stage-text">
       <div className="text-head">
@@ -46,6 +46,13 @@ export function StageSchedule({ human, mouse, load, datasets, onCredits }: { hum
         <PaneBadge ids={datasets} onClick={onCredits} />
       </div>
       {load.status === 'loading' && <p className="lede" role="status">Loading the sections…</p>}
+      {load.status === 'error' && (
+        <div className="loading error" role="alert" style={{ position: 'static', margin: '12px 0' }}>
+          <b>The sections could not be loaded.</b>
+          <p style={{ margin: '6px 0' }}>{load.message}</p>
+          <button className="btn" onClick={onRetry}>Try again</button>
+        </div>
+      )}
       <div className="schedules">
         {human && <Schedule d={human} caption="Human striatum" />}
         {mouse && <Schedule d={mouse} caption="Mouse caudoputamen and accumbens" />}
@@ -59,11 +66,11 @@ const STEPS: { id: DrawingId; title: string; look: string }[] = [
   { id: 'V-05', title: 'The parts of the basal ganglia', look: 'Which parts are largest, and which are small enough to miss? Read the volumes in the key.' },
   { id: 'V-07', title: 'How they sit inside the brain', look: 'Turn the brain. Which parts lie next to the thalamus?' },
   { id: 'V-01', title: 'The cells, human and mouse', look: 'Where do D1 and D2 spiny neurons sit? Are they mixed or separate?' },
-  { id: 'V-02', title: 'At one scale', look: 'How many times larger is the human striatum than the mouse one?' },
+  { id: 'V-02', title: 'At one scale', look: 'How many times wider is the human striatum than the mouse one in these sections?' },
   { id: 'V-10', title: 'From brain to neuron', look: 'Follow the steps in magnification from the whole brain to one cell.' },
   { id: 'V-08', title: 'Neurons at one scale', look: 'Compare the heights. What does a taller dendrite mean for wiring?' },
   { id: 'V-13', title: 'The cell mix', look: 'What share of the striatum is spiny neurons? How do the species differ?' },
-  { id: 'V-11', title: 'The circuit', look: 'Trace the direct and indirect paths. Which one releases movement?' },
+  { id: 'V-11', title: 'The circuit', look: 'Trace the direct and indirect paths. In the classic model, which path releases movement, and which brakes it?' },
 ]
 
 export function StageLearning({ onOpen, available }: { onOpen: (id: DrawingId) => void; available: (id: DrawingId) => boolean }) {

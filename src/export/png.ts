@@ -4,7 +4,7 @@ import type { SectionData } from '../data/types'
 import { canvasMeasure, drawCells, drawConfidence, drawLines, drawTags, label, lengthLabel, niceLength, placeTags, type Transform } from '../draw/section'
 import { keyRow, legendItems } from '../draw/legend'
 import { ACCENT, CONF_BANDS, CONTEXT, FOCUS, FONT, INK, PAPER, SUB } from '../draw/tokens'
-import { KEY_MM, keyY, magLabel, NOTE_MM, paneHead, SHEET, titleRows, type SheetLayout } from './sheet'
+import { KEY_MM, keyY, magLabel, NOTE_MM, paneHead, rowSize, SHEET, titleRows, type SheetLayout } from './sheet'
 
 const PX_PER_MM = 96 / 25.4
 
@@ -75,6 +75,6 @@ export function drawTitleBlockPNG(ctx: CanvasRenderingContext2D, rows: [string, 
     const x = x0 + 3 * k + col * (tw / 3), y = ty + 7 * k + row * (col ? step1 : 8.2 * k)
     const strong = col === 1
     label(ctx, key, x, y, { size: 8.3, color: strong ? INK : SUB, weight: strong ? 700 : 400 })
-    label(ctx, val, x + (col ? 30 : 20) * k, y, { size: col ? 7.9 : 9.4 })
+    label(ctx, val, x + (col ? 30 : 20) * k, y, { size: col ? 7.9 * (rowSize(val) / 2.1) : 9.4 })
   })
 }

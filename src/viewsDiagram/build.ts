@@ -4,32 +4,52 @@
 // rows of V-14, the taxonomy schedule.
 import { GROUPS, GROUP_INDEX, type GroupKey } from '../data/groups'
 import type { SectionData } from '../data/types'
+import { emptyBuilt as empty, wrap } from '../draw/chart'
 import { ACCENT, INK, PAPER, SUB } from '../draw/tokens'
 import type { Built3D, Shape, Stroke } from '../views3d/build'
 
-const empty = (W: number, H: number): Built3D => ({ W, H, fill: null, strokes: [], labels: [], keynotes: [], texts: [], marks: [], scales: [], facts: [], dots: [], shapes: [] })
+const charsIn = (w: number, size = 11) => Math.max(14, Math.floor(w / (size * 0.56)))
 
 export type CircuitMode = 'healthy' | 'parkinsons'
-const VW = 660, VH = 470
+/** The diagram's own units: 660 wide, 410 tall down to the note under the thalamus. */
+const VW = 660, VD = 410
+
+/** Each connection of the loop: its layer name, from and to, and whether it excites or inhibits. */
+export const CONNECTIONS = {
+  'cortex-d1': 'exc', 'cortex-d2': 'exc', hyperdirect: 'exc',
+  'direct-path': 'inh', 'indirect-d2-gpe': 'inh', 'indirect-gpe-stn': 'inh', 'indirect-stn-gpi': 'exc',
+  output: 'inh', return: 'exc', 'dopamine-d1': 'exc', 'dopamine-d2': 'inh',
+} as const satisfies Record<string, 'exc' | 'inh'>
+export type Connection = keyof typeof CONNECTIONS
+
+export const CIRCUIT_CREDIT = 'After Albin, Young and Penney (1989) and DeLong (1990); hyperdirect path after Nambu, Tokuno and Takada (2002).'
 
 /**
  * The basal ganglia loop as the classic rate model draws it (Albin, Young and
  * Penney 1989; DeLong 1990), with the hyperdirect path from cortex to the
- * subthalamic nucleus. In Parkinson's mode the arrows change as that model
- * predicts when the dopamine cells of the compact part of the nigra are lost.
+ * subthalamic nucleus (Nambu, Tokuno and Takada 2002). In Parkinson's mode the
+ * arrows change as that model predicts when the dopamine cells of the compact
+ * part of the nigra are lost; it makes no prediction for the hyperdirect path,
+ * which is drawn unchanged.
  */
 export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
   const b = empty(W, H)
   const pd = mode === 'parkinsons'
-  const s = Math.min(W / VW, (H - 8) / VH), ox = (W - VW * s) / 2, oy = 4
+  // Text under the diagram is laid out in px, so it wraps instead of shrinking.
+  const notes = [CIRCUIT_CREDIT + ' Simplified: line weight is how strongly a path acts.', ...(pd ? ['The hyperdirect path is drawn unchanged; the classic model makes no prediction for it.'] : [])]
+  const noteLines = notes.flatMap(t => wrap(t, charsIn(W - 24)))
+  const bottom = 22 + 20 + noteLines.length * 15 + 6
+  const s = Math.max(0.2, Math.min(W / VW, (H - 8 - bottom) / VD)), ox = (W - VW * s) / 2, oy = 4
   const P = (x: number, y: number): [number, number] => [ox + x * s, oy + y * s]
-  const nodes: Record<string, { x: number; y: number; w: number; label: string; focus?: boolean }> = {
+  const fs = (px: number) => Math.max(9.5, px * Math.min(1, s * 1.1))
+  const small = s < 0.72
+  const nodes: Record<string, { x: number; y: number; w: number; label: string; short?: string; focus?: boolean }> = {
     ctx: { x: 330, y: 40, w: 300, label: 'Cortex' },
-    d1: { x: 200, y: 132, w: 150, label: 'Striatum, D1 cells', focus: true },
-    d2: { x: 460, y: 132, w: 150, label: 'Striatum, D2 cells', focus: true },
+    d1: { x: 200, y: 132, w: 150, label: 'Striatum, D1 cells', short: 'D1 cells', focus: true },
+    d2: { x: 460, y: 132, w: 150, label: 'Striatum, D2 cells', short: 'D2 cells', focus: true },
     gpe: { x: 460, y: 214, w: 110, label: 'GPe' },
     stn: { x: 460, y: 296, w: 110, label: 'STN' },
-    gpi: { x: 200, y: 296, w: 150, label: 'GPi and SNr' },
+    gpi: { x: 200, y: 296, w: 150, label: 'GPi and SNr', short: 'GPi, SNr' },
     th: { x: 330, y: 378, w: 136, label: 'Thalamus' },
     snc: { x: 66, y: 214, w: 104, label: 'SNc' },
   }
@@ -40,58 +60,67 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
     const sh: Shape = { pts: [x0, y0, x1, y0, x1, y1, x0, y1], fill: lost ? '#F2F2F4' : n.focus ? '#F7DEDC' : PAPER, stroke: lost ? '#A1A1A6' : INK, pen: 2, dash: lost ? [5, 3] : undefined, layer: `box-${k}` }
     b.shapes!.push(sh)
     const [tx, ty] = P(n.x, n.y)
-    b.texts.push({ text: n.label, x: tx, y: ty, size: 14 * Math.min(1, s * 1.1), weight: 600, align: 'center', color: lost ? '#8E8E93' : INK })
+    b.texts.push({ text: small && n.short ? n.short : n.label, x: tx, y: ty + fs(14) * 0.35, size: fs(14), weight: 600, align: 'center', color: lost ? '#8E8E93' : INK })
   }
-  const line = (pts: [number, number][], kind: 'exc' | 'inh', w: number, color: string, dash?: number[], layer = 'paths') => {
+  const line = (pts: [number, number][], layer: Connection | 'key', kind: 'exc' | 'inh', w: number, color: string, dash?: number[], key = '') => {
     const px = pts.map(([x, y]) => P(x, y))
-    const st: Stroke = { pts: [px.flat()], pen: w, color, dash, layer }
+    const id = key ? `key-${key}` : layer
+    const st: Stroke = { pts: [px.flat()], pen: w, color, dash, layer: id }
     b.strokes.push(st)
     const [x1, y1] = px[px.length - 2]!, [x2, y2] = px[px.length - 1]!
-    const ang = Math.atan2(y2 - y1, x2 - x1)
+    const ang = Math.atan2(y2 - y1, x2 - x1), q = Math.min(1, s * 1.1)
     if (kind === 'exc') {
-      const a = 10 * Math.min(1, s * 1.1), c = 5 * Math.min(1, s * 1.1)
-      b.shapes!.push({ pts: [x2, y2, x2 - a * Math.cos(ang) + c * Math.sin(ang), y2 - a * Math.sin(ang) - c * Math.cos(ang), x2 - a * Math.cos(ang) - c * Math.sin(ang), y2 - a * Math.sin(ang) + c * Math.cos(ang)], fill: color, layer: `${layer}-heads` })
+      const a = 10 * q, c = 5 * q
+      b.shapes!.push({ pts: [x2, y2, x2 - a * Math.cos(ang) + c * Math.sin(ang), y2 - a * Math.sin(ang) - c * Math.cos(ang), x2 - a * Math.cos(ang) - c * Math.sin(ang), y2 - a * Math.sin(ang) + c * Math.cos(ang)], fill: color, layer: `${id}-heads` })
     } else {
-      const c = 7 * Math.min(1, s * 1.1)
-      b.strokes.push({ pts: [[x2 + c * Math.sin(ang), y2 - c * Math.cos(ang), x2 - c * Math.sin(ang), y2 + c * Math.cos(ang)]], pen: Math.max(3, w), color, layer: `${layer}-heads` })
+      const c = 7 * q
+      b.strokes.push({ pts: [[x2 + c * Math.sin(ang), y2 - c * Math.cos(ang), x2 - c * Math.sin(ang), y2 + c * Math.cos(ang)]], pen: Math.max(3, w), color, layer: `${id}-heads` })
     }
   }
-  const note = (x: number, y: number, text: string, color = INK, weight = 400, align: 'left' | 'center' | 'right' = 'left') => { const [tx, ty] = P(x, y); b.texts.push({ text, x: tx, y: ty, size: 12.5 * Math.min(1, s * 1.1), weight, color, align }) }
+  const note = (x: number, y: number, text: string, color = INK, weight = 400, align: 'left' | 'center' | 'right' = 'left') => { const [tx, ty] = P(x, y); b.texts.push({ text, x: tx, y: ty, size: fs(12.5), weight, color, align }) }
   const changed = ACCENT
+  const k = CONNECTIONS
   // Cortex drives both striatal cell types and, by the hyperdirect path, the STN.
-  line([[260, 60], [225, 112]], 'exc', 2, INK)
-  line([[400, 60], [435, 112]], 'exc', 2, INK)
-  line([[480, 40], [560, 40], [560, 296], [517, 296]], 'exc', 1, INK, undefined, 'hyperdirect')
+  line([[260, 60], [225, 112]], 'cortex-d1', k['cortex-d1'], 2, INK)
+  line([[400, 60], [435, 112]], 'cortex-d2', k['cortex-d2'], 2, INK)
+  line([[480, 40], [560, 40], [560, 296], [517, 296]], 'hyperdirect', k.hyperdirect, 1, INK)
   note(566, 168, 'Hyperdirect', SUB)
   // Direct path: D1 cells inhibit the output nuclei.
-  line([[200, 152], [200, 274]], 'inh', pd ? 1 : 2, pd ? changed : INK, pd ? [3, 2] : undefined, 'direct-path')
+  line([[200, 152], [200, 274]], 'direct-path', k['direct-path'], pd ? 1 : 2, pd ? changed : INK, pd ? [3, 2] : undefined)
   note(208, 214, pd ? 'Direct: weaker' : 'Direct path', pd ? changed : INK, pd ? 600 : 400)
   // Indirect path: D2 cells inhibit GPe, which inhibits STN, which excites the output nuclei.
-  line([[460, 152], [460, 192]], 'inh', pd ? 4 : 2, pd ? changed : INK, undefined, 'indirect-path')
+  line([[460, 152], [460, 192]], 'indirect-d2-gpe', k['indirect-d2-gpe'], pd ? 4 : 2, pd ? changed : INK)
   note(470, 175, pd ? 'Indirect: stronger' : 'Indirect path', pd ? changed : INK, pd ? 600 : 400)
-  line([[460, 234], [460, 274]], 'inh', pd ? 1 : 2, pd ? changed : INK, pd ? [3, 2] : undefined, 'indirect-path')
+  line([[460, 234], [460, 274]], 'indirect-gpe-stn', k['indirect-gpe-stn'], pd ? 1 : 2, pd ? changed : INK, pd ? [3, 2] : undefined)
   if (pd) note(470, 257, 'GPe quieter', changed, 600)
-  line([[405, 296], [279, 296]], 'exc', pd ? 4 : 2, pd ? changed : INK, undefined, 'indirect-path')
+  line([[405, 296], [279, 296]], 'indirect-stn-gpi', k['indirect-stn-gpi'], pd ? 4 : 2, pd ? changed : INK)
   // The output nuclei brake the thalamus, which drives the cortex.
-  line([[220, 316], [280, 360]], 'inh', pd ? 4 : 2, pd ? changed : INK, undefined, 'output')
+  line([[220, 316], [280, 360]], 'output', k.output, pd ? 4 : 2, pd ? changed : INK)
   if (pd) note(150, 352, 'More braking', changed, 600)
-  line([[400, 378], [616, 378], [616, 26], [482, 26]], 'exc', pd ? 1 : 2, pd ? changed : INK, pd ? [3, 2] : undefined, 'return')
-  note(622, 210, pd ? 'Less drive' : 'Back to', pd ? changed : INK, pd ? 600 : 400)
-  note(622, 226, pd ? 'to cortex' : 'cortex', pd ? changed : INK, pd ? 600 : 400)
+  line([[400, 378], [616, 378], [616, 26], [482, 26]], 'return', k.return, pd ? 1 : 2, pd ? changed : INK, pd ? [3, 2] : undefined)
+  note(420, 400, pd ? 'Less drive to cortex' : 'Back to cortex', pd ? changed : INK, pd ? 600 : 400)
   // Dopamine from SNc: excites D1 cells (D1 receptors), damps D2 cells (D2 receptors).
   const dopa = pd ? '#A1A1A6' : ACCENT, dd = pd ? [1.5, 3] : [6, 3], dw = pd ? 1 : 2
-  line([[80, 196], [138, 150]], 'exc', dw, dopa, dd, 'dopamine')
-  line([[50, 196], [50, 94], [460, 94], [460, 112]], 'inh', dw, dopa, dd, 'dopamine')
+  line([[80, 196], [138, 150]], 'dopamine-d1', k['dopamine-d1'], dw, dopa, dd)
+  line([[50, 196], [50, 94], [460, 94], [460, 112]], 'dopamine-d2', k['dopamine-d2'], dw, dopa, dd)
   note(14, 252, pd ? 'Dopamine cells lost' : 'Dopamine', pd ? changed : ACCENT, 600)
   if (!pd) { note(30, 150, 'excites D1 cells', ACCENT); note(282, 80, 'damps D2 cells', ACCENT) }
-  for (const k of Object.keys(nodes)) box(k)
-  // Key.
-  const ly = 424
-  line([[20, ly], [52, ly]], 'exc', 2, INK, undefined, 'key'); note(60, ly, 'excites')
-  line([[130, ly], [162, ly]], 'inh', 2, INK, undefined, 'key'); note(170, ly, 'inhibits')
-  line([[250, ly], [282, ly]], 'exc', 2, ACCENT, [6, 3], 'key'); note(290, ly, 'dopamine')
-  note(640, ly, pd ? 'Parkinson’s, as the model predicts' : 'Healthy', INK, 700, 'right')
-  note(20, ly + 26, 'The classic rate model (Albin, Young and Penney 1989; DeLong 1990), simplified: line weight is how strongly a path acts.', SUB)
+  for (const key of Object.keys(nodes)) box(key)
+  // Key, mode and credit in px under the diagram.
+  const ky = oy + VD * s + 18
+  const kx = (x: number) => (x - ox) / s
+  const keyAt = (x: number, label: string, kind: 'exc' | 'inh', color: string, dash: number[] | undefined, id: string) => {
+    line([[kx(x), (ky - oy) / s], [kx(x + 30), (ky - oy) / s]], 'key', kind, 2, color, dash, id)
+    b.texts.push({ text: label, x: x + 38, y: ky + 4, size: 12 })
+  }
+  keyAt(12, 'excites', 'exc', INK, undefined, 'excites')
+  keyAt(112, 'inhibits', 'inh', INK, undefined, 'inhibits')
+  keyAt(214, 'dopamine', 'exc', ACCENT, [6, 3], 'dopamine')
+  b.texts.push({ text: pd ? 'Parkinson’s, as the model predicts' : 'Healthy', x: 12, y: ky + 24, size: 12, weight: 700 })
+  noteLines.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky + 42 + i * 15, size: 11, color: SUB }))
+  b.alt = [pd
+    ? 'The basal ganglia loop in Parkinson’s, as the classic rate model predicts: the dopamine cells of the compact part of the substantia nigra are lost, so the direct path from D1 cells to the output nuclei (GPi and SNr) weakens, the indirect path from D2 cells strengthens, GPe quietens, the STN drives the output nuclei harder, and they brake the thalamus more, giving less drive back to the cortex. The hyperdirect path from cortex to STN is drawn unchanged.'
+    : 'The basal ganglia loop as the classic rate model draws it: cortex excites D1 and D2 cells of the striatum. D1 cells inhibit the output nuclei (GPi and SNr): the direct path. D2 cells inhibit GPe, which inhibits the STN, which excites the output nuclei: the indirect path. The cortex also excites the STN directly: the hyperdirect path. The output nuclei inhibit the thalamus, which excites the cortex. Dopamine from the SNc excites D1 cells and damps D2 cells.']
   return b
 }
 
@@ -123,41 +152,72 @@ function unitSquare(b: Built3D, x: number, y: number, c: number, g: GroupKey, la
   if (m.cross) b.strokes.push({ pts: [[x + 2, y + 2, x + c - 2, y + c - 2], [x + c - 2, y + 2, x + 2, y + c - 2]], pen: 1, color: m.cross, layer })
 }
 
+/** Eccentric spiny neurons (human STR Eccentric SPN, mouse 063 STR D1 Sema5a Gaba): counted with other neurons. */
+export const isEccentric = (subclass: string) => /Eccentric|Sema5a/i.test(subclass)
+/** The share of a section's striatal cells that are eccentric spiny neurons. */
+export function eccentricShare(d: SectionData): number {
+  let all = 0, ecc = 0
+  for (let i = 0; i < d.n; i++) if (d.striatal?.[i]) { all++; if (isEccentric(d.subclasses[d.subclassIndex[i]!] ?? '')) ecc++ }
+  return all ? ecc / all : 0
+}
+
 /** V-13: the striatum's cell mix in human and mouse as unit charts, each square 1 % of cells. */
 export function buildCellMix(sec: { human: SectionData | null; mouse: SectionData | null }, W: number, H: number): Built3D {
   const b = empty(W, H)
   const sets = ([['Human striatum', sec.human], ['Mouse caudoputamen and accumbens', sec.mouse]] as const).filter(([, d]) => d)
   const wide = W >= 680
-  const c = Math.max(10, Math.min(22, ((wide ? W / 2 : W) - 80) / 11.4, (H - 190) / (wide ? 11.4 : 23)))
+  // The key and notes are laid out first, so the charts fit above them at any width.
+  const keyItems = UNIT_ORDER.map(g => ({ g, name: g === 'other' ? 'Other or unassigned' : GROUPS[GROUP_INDEX[g]]!.short }))
+  let keyRows = 1, lx = 24
+  for (const it of keyItems) { const w = it.name.length * 6.6 + 40; if (lx + w > W - 12) { keyRows++; lx = 24 } lx += w }
+  const ecc = sets.map(([, d]) => `${d!.species} ${(eccentricShare(d!) * 100).toFixed(1)} %`).join(', ')
+  const notes = [
+    `Eccentric spiny neurons (${ecc} of striatal cells) are counted with other neurons, not with D1 or D2.`,
+    'Shares of the typed cells in one section, so compare the direction, not exact percentages. The human outline is hand-drawn and takes in fibre bundles; the mouse release kept only confidently typed cells; the gene panels (about 300 and 1,122 genes) and the mapping differ.',
+  ].flatMap(t => wrap(t, charsIn(W - 36)))
+  const bottom = keyRows * 20 + 12 + notes.length * 15 + 8
+  const perChart = wide ? 1 : sets.length
+  const head = 74, stackGap = 112
+  const c = Math.max(6, Math.min(22, ((wide ? W / 2 : W) - 80) / 11.4, (H - bottom - head - (perChart - 1) * stackGap) / (perChart * 11.4)))
   const gap = 2, block = c * 10 + gap * 9
+  const alt: string[] = []
   sets.forEach(([label, d], k) => {
     const counts = UNIT_ORDER.map(g => (g === 'other' ? d!.composition[GROUP_INDEX.other]! + d!.composition[GROUP_INDEX.dopa]! : d!.composition[GROUP_INDEX[g]]!))
     const { units, total } = unitAlloc(counts)
-    const bx = wide ? 24 + k * Math.max(block + 80, W / 2) : 24, by = wide ? 56 : 56 + k * (block + 96)
-    b.texts.push({ text: label, x: bx, y: by - 34, size: 13, weight: 600 })
-    b.texts.push({ text: `${total.toLocaleString('en-US')} cells in this ${d!.species === 'human' ? 'plane' : 'section'}; each square is 1 %`, x: bx, y: by - 16, size: 11.5, color: SUB })
+    const bx = wide ? 24 + k * Math.max(block + 80, W / 2) : 24, by = wide ? head : head + k * (block + stackGap)
+    b.texts.push({ text: label, x: bx, y: by - 52, size: 13, weight: 600 })
+    b.texts.push({ text: d!.title, x: bx, y: by - 34, size: 11.5, color: SUB })
+    if (!total) {
+      b.texts.push({ text: `No striatum in this ${d!.species === 'human' ? 'plane' : 'section'}.`, x: bx, y: by - 16, size: 11.5, color: SUB })
+      alt.push(`${label}: no striatum in this section.`)
+      return
+    }
+    b.texts.push({ text: `${total.toLocaleString('en-US')} cells; each square is 1 %`, x: bx, y: by - 16, size: 11.5, color: SUB })
     let q = 0
     UNIT_ORDER.forEach((g, gi) => { for (let u = 0; u < units[gi]!; u++, q++) unitSquare(b, bx + (q % 10) * (c + gap), by + Math.floor(q / 10) * (c + gap), c, g, `${d!.species}-${g}`) })
     const neurons = units[0]! + units[1]! + units[2]!
     b.texts.push({ text: `Neurons ${neurons} %, glia and other cells ${100 - neurons} %`, x: bx, y: by + block + 18, size: 12, weight: 600 })
     b.texts.push({ text: `Canonical spiny neurons ${units[0]! + units[1]!} % (D1 ${units[0]}, D2 ${units[1]})`, x: bx, y: by + block + 36, size: 12, color: SUB })
+    alt.push(`${label}, ${total} cells: ${UNIT_ORDER.map((_, gi) => `${keyItems[gi]!.name} ${units[gi]} %`).join(', ')}.`)
   })
-  // Key, in rows.
-  let lx = 24, ly = H - 44
-  for (const g of UNIT_ORDER) {
-    const name = g === 'other' ? 'Other or unassigned' : GROUPS[GROUP_INDEX[g]]!.short
-    const w = name.length * 6.6 + 40
+  // Key, in rows, then the notes.
+  lx = 24
+  let ly = H - bottom + 14
+  for (const it of keyItems) {
+    const w = it.name.length * 6.6 + 40
     if (lx + w > W - 12) { lx = 24; ly += 20 }
-    unitSquare(b, lx, ly - 6, 12, g, 'key')
-    b.texts.push({ text: name, x: lx + 18, y: ly, size: 12 })
+    unitSquare(b, lx, ly - 9, 12, it.g, 'key')
+    b.texts.push({ text: it.name, x: lx + 18, y: ly + 1, size: 12 })
     lx += w
   }
+  notes.forEach((l, i) => b.texts.push({ text: l, x: 24, y: ly + 24 + i * 15, size: 11, color: SUB }))
+  b.alt = [`Unit charts of the striatum’s cell mix, each square 1 % of the cells. ${alt.join(' ')}`]
   return b
 }
 
 export interface ScheduleRow { mark: GroupKey; subclass: string; group: string; count: number; share: number }
 /** V-14: each cell type in the section's striatum, with its group, count and share, largest first. */
-export function scheduleRows(d: SectionData, minShare = 0.003): { rows: ScheduleRow[]; rest: { types: number; count: number }; total: number } {
+export function scheduleRows(d: SectionData, minShare = 0.003): { rows: ScheduleRow[]; rest: { types: number; count: number; share: number }; total: number } {
   const counts = new Map<number, number>(), groupOf = new Map<number, number>()
   let total = 0
   for (let i = 0; i < d.n; i++) {
@@ -168,10 +228,12 @@ export function scheduleRows(d: SectionData, minShare = 0.003): { rows: Schedule
     groupOf.set(k, d.group[i]!)
     total++
   }
-  const all = [...counts].map(([k, n]) => ({ mark: GROUPS[groupOf.get(k)!]!.key, subclass: d.subclasses[k]!, group: GROUPS[groupOf.get(k)!]!.name, count: n, share: total ? n / total : 0 }))
+  const groupName = (k: number) => (isEccentric(d.subclasses[k] ?? '') ? 'Other neurons (eccentric spiny)' : GROUPS[groupOf.get(k)!]!.name)
+  const all = [...counts].map(([k, n]) => ({ mark: GROUPS[groupOf.get(k)!]!.key, subclass: d.subclasses[k]!, group: groupName(k), count: n, share: total ? n / total : 0 }))
   all.sort((a, c) => c.count - a.count)
   const rows = all.filter(r => r.share >= minShare), small = all.filter(r => r.share < minShare)
-  return { rows, rest: { types: small.length, count: small.reduce((a, r) => a + r.count, 0) }, total }
+  const restCount = small.reduce((a, r) => a + r.count, 0)
+  return { rows, rest: { types: small.length, count: restCount, share: total ? restCount / total : 0 }, total }
 }
 
 /** V-14 on a sheet: each species' schedule as rows of text with rules, in two columns. */
@@ -184,7 +246,7 @@ export function buildScheduleSheet(sec: { human: SectionData | null; mouse: Sect
     const x = 12 + k * (colW + 12), cols = [x + 18, x + colW * 0.52, x + colW - 70, x + colW - 6]
     let y = 18
     b.texts.push({ text: label, x, y, size: 13, weight: 700 }); y += 18
-    b.texts.push({ text: `${d!.title}. ${total.toLocaleString('en-US')} cells in the striatum.`, x, y, size: 11, color: SUB }); y += 24
+    b.texts.push({ text: `${d!.title}. ${total.toLocaleString('en-US')} cells in the striatum${d!.species === 'human' ? ', subclass score 0.50 or more' : ''}.`, x, y, size: 11, color: SUB }); y += 24
     const head = (t: string, cx: number, align: 'left' | 'right' = 'left') => b.texts.push({ text: t, x: cx, y, size: 11, weight: 700, align })
     head('Cell type', cols[0]!); head('Group', cols[1]!); head('Cells', cols[2]!, 'right'); head('Share', cols[3]!, 'right')
     y += 8
@@ -199,7 +261,13 @@ export function buildScheduleSheet(sec: { human: SectionData | null; mouse: Sect
       b.texts.push({ text: `${(r.share * 100).toFixed(1)} %`, x: cols[3]!, y, size: 11, align: 'right' })
       b.strokes.push({ pts: [[x, y + step / 2 - 2, x + colW, y + step / 2 - 2]], pen: 0, color: '#D2D2D7', layer: `${d!.species}-schedule-rules` })
     }
-    if (rest.types) { y += step; b.texts.push({ text: `${rest.types} more types, each under 0.3 %`, x: cols[0]!, y, size: 11, color: SUB }); b.texts.push({ text: rest.count.toLocaleString('en-US'), x: cols[2]!, y, size: 11, align: 'right', color: SUB }) }
+    if (rest.types) {
+      y += step
+      b.texts.push({ text: `${rest.types} more types, each under 0.3 %`, x: cols[0]!, y, size: 11, color: SUB })
+      b.texts.push({ text: rest.count.toLocaleString('en-US'), x: cols[2]!, y, size: 11, align: 'right', color: SUB })
+      b.texts.push({ text: `${(rest.share * 100).toFixed(1)} %`, x: cols[3]!, y, size: 11, align: 'right', color: SUB })
+    }
   })
+  b.alt = [`A schedule of the cell types in each striatum, largest first, with each type's group, count and share.`]
   return b
 }

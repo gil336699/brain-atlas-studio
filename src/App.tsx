@@ -1,12 +1,14 @@
 // Brain Atlas Studio: a drawing set of the brain's cells and structures, human
 // and mouse, from live reads of the Allen Brain Cell Atlas, with license and
 // credit on every drawing and every export.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { checkIndex, humanBytes, mouseBytes, type DataIndex } from './data/dataIndex'
 import { DATASETS, type DatasetId } from './data/licenses'
 import type { SectionData, Species } from './data/types'
 import type { Mesh } from './geom/surface'
+import { canvasMeasure } from './draw/section'
 import { FOCUS_DEFAULT, type ViewKind } from './export/sheet'
+import { METHOD_3D, type ExportSpec } from './export/sheet3d'
 import { DataClient } from './worker/client'
 import { CreditsDialog, ExportDialog, HelpDialog } from './components/Dialogs'
 import { DrawingPicker } from './components/DrawingPicker'
@@ -17,7 +19,7 @@ import { StageBuilt } from './components/StageBuilt'
 import { StageLearning, StageSchedule } from './components/StageText'
 import { loadNeuron, NEURON_PAIR, type Neuron } from './data/neurons'
 import { buildDetail, buildLadder, buildNeurons } from './viewsDetail/build'
-import { buildCellMix, buildCircuit } from './viewsDiagram/build'
+import { buildCellMix, buildCircuit, buildScheduleSheet, CIRCUIT_CREDIT } from './viewsDiagram/build'
 import { TooltipLayer } from './components/Tooltip'
 import { storage } from './lib/storage'
 import { DRAWINGS, drawingById, stepDrawing, type DrawingId } from './views/drawings'
@@ -40,9 +42,9 @@ const fromHash = (): DrawingId => {
 /** The short credit under the title block's badges. */
 function creditLine(id: DrawingId): string {
   if (id === 'V-05' || id === 'V-06' || id === 'V-07') return 'Mouse atlas: Allen Institute for Brain Science (Wang et al. 2020).'
-  if (id === 'V-08') return 'Neurons: Allen Cell Types Database (Gouwens et al. 2019; Berg et al. 2021).'
+  if (id === 'V-08') return 'Neurons: Allen Cell Types Database, Allen Institute for Brain Science (mouse cell: Gouwens et al. 2019).'
   if (id === 'V-10') return 'Atlas: Allen Institute (Wang et al. 2020). Section: Zhuang lab and Allen Institute (Zhang et al. 2023). Neuron: Allen Cell Types Database.'
-  if (id === 'V-11') return 'After Albin, Young and Penney (1989) and DeLong (1990).'
+  if (id === 'V-11') return CIRCUIT_CREDIT
   if (id === 'V-17') return 'A guide to the other drawings.'
   return 'Human: Allen Institute, BICAN HMBA. Mouse: Zhuang lab and Allen Institute (Zhang et al. 2023), names from Yao et al. 2023.'
 }
@@ -75,11 +77,13 @@ export default function App() {
   const [dragDraft, setDragDraft] = useState(false)
   const [slideDraft, setSlideDraft] = useState(false)
   const draft = dragDraft || slideDraft
-  // The neuron reconstructions load the first time a drawing needs them.
+  // The neuron reconstructions load the first time a drawing needs them, each
+  // on its own, so one that fails never blocks the other.
   const [wantNeurons, setWantNeurons] = useState(() => needsNeurons(fromHash()))
-  const [neurons, setNeurons] = useState<{ human: Neuron; mouse: Neuron } | null>(null)
-  const [neuronErr, setNeuronErr] = useState<string | null>(null)
+  const [neurons, setNeurons] = useState<Record<Species, Neuron | null>>({ human: null, mouse: null })
+  const [neuronErr, setNeuronErr] = useState<Record<Species, string | null>>({ human: null, mouse: null })
   const [neuronTry, setNeuronTry] = useState(0)
+  const neuronsHave = useRef<Record<Species, boolean>>({ human: false, mouse: false })
 
   useEffect(() => {
     fetch('./data-index.json').then(r => { if (!r.ok) throw new Error(`The data index could not be read (${r.status}).`); return r.json() })
@@ -133,13 +137,16 @@ export default function App() {
   }, [client, index, want3d, meshes, meshTry])
 
   useEffect(() => {
-    if (!wantNeurons || neurons) return
+    if (!wantNeurons) return
     const ctrl = new AbortController()
-    Promise.all([loadNeuron(NEURON_PAIR.human, ctrl.signal), loadNeuron(NEURON_PAIR.mouse, ctrl.signal)])
-      .then(([h, m]) => setNeurons({ human: h, mouse: m }))
-      .catch((err: Error) => { if (!ctrl.signal.aborted) setNeuronErr(err.message) })
+    for (const sp of ['human', 'mouse'] as const) {
+      if (neuronsHave.current[sp]) continue
+      loadNeuron(NEURON_PAIR[sp], ctrl.signal)
+        .then(n => { neuronsHave.current[sp] = true; setNeurons(o => ({ ...o, [sp]: n })) })
+        .catch((err: Error) => { if (!ctrl.signal.aborted) setNeuronErr(o => ({ ...o, [sp]: err.message })) })
+    }
     return () => ctrl.abort()
-  }, [wantNeurons, neurons, neuronTry])
+  }, [wantNeurons, neuronTry])
 
   const paneLoad = (species: Species, wanted: string | undefined, shown: SectionData | null, total: number): PaneLoad => {
     const e = errs[species]
@@ -236,14 +243,41 @@ export default function App() {
   const allIds = Object.keys(DATASETS) as DatasetId[]
   const scaleText = sectionView === 'scale' ? 'One scale for both; see the scale bars' : sectionView ? 'Each pane fitted; see its scale bar'
     : drawing === 'V-10' ? 'Each frame has its own scale bar' : drawing === 'V-11' || drawing === 'V-13' || drawing === 'V-14' || drawing === 'V-17' ? 'Not to scale' : 'Fitted to the window; see the scale bar'
-  const neuronLoad: PaneLoad = neuronErr ? { ...IDLE, status: 'error', message: neuronErr } : neurons ? { ...IDLE, status: 'ready' } : { status: 'loading', loaded: 0, total: 0, stage: 'Reading two reconstructions from the Allen Cell Types Database' }
-  const sectionsLoad: PaneLoad = humanLoad.status === 'loading' ? humanLoad : mouseLoad
-  const ladderLoad: PaneLoad = meshLoad.status !== 'ready' ? meshLoad : neuronLoad.status !== 'ready' ? neuronLoad : mouseLoad
-  const buildV08 = useMemo(() => (neurons ? (W: number, H: number) => buildNeurons(neurons, W, H) : null), [neurons])
+  // A load state for the neurons a drawing needs: an error names the cell that failed.
+  const neuronLoad = (need: Species[]): PaneLoad => {
+    const failed = need.filter(sp => neuronErr[sp]).map(sp => `${sp === 'human' ? 'Human' : 'Mouse'} cell: ${neuronErr[sp]}`)
+    if (failed.length) return { ...IDLE, status: 'error', message: failed.join(' ') }
+    if (need.every(sp => neurons[sp])) return { ...IDLE, status: 'ready' }
+    return { status: 'loading', loaded: 0, total: 0, stage: 'Reading reconstructions from the Allen Cell Types Database' }
+  }
+  const pairLoad = neuronLoad(['human', 'mouse'])
+  const retryNeurons = () => { setNeuronErr({ human: null, mouse: null }); setNeuronTry(t => t + 1) }
+  // Drawings that use both sections report either one's error, naming it, and retry both.
+  const sectionsLoad: PaneLoad = humanLoad.status === 'error' ? { ...humanLoad, message: `Human plane: ${humanLoad.message}` }
+    : mouseLoad.status === 'error' ? { ...mouseLoad, message: `Mouse section: ${mouseLoad.message}` }
+      : humanLoad.status === 'loading' ? humanLoad : mouseLoad
+  const retrySections = () => { setErrs({ mouse: null, human: null }); setRetry(r => ({ human: r.human + 1, mouse: r.mouse + 1 })) }
+  const ladderNeuron = neuronLoad(['mouse'])
+  const ladderLoad: PaneLoad = meshLoad.status !== 'ready' ? meshLoad : ladderNeuron.status !== 'ready' ? ladderNeuron : mouseLoad.status === 'error' ? { ...mouseLoad, message: `Mouse section: ${mouseLoad.message}` } : mouseLoad
+  const retryLadder = () => { setMeshErr(null); setMeshTry(t => t + 1); retryNeurons(); setErrs(o => ({ ...o, mouse: null })); setRetry(r => ({ ...r, mouse: r.mouse + 1 })) }
+  const buildV08 = useMemo(() => (neurons.human || neurons.mouse ? (W: number, H: number) => buildNeurons(neurons, W, H) : null), [neurons])
   const buildV09 = useMemo(() => (human || mouse ? (W: number, H: number) => buildDetail({ human, mouse }, W, H) : null), [human, mouse])
-  const buildV10 = useMemo(() => (meshes || mouse || neurons ? (W: number, H: number, measure: (s: string) => number) => buildLadder(meshes, mouse, neurons?.mouse ?? null, sectionAp, W, H, measure) : null), [meshes, mouse, neurons, sectionAp])
+  const buildV10 = useMemo(() => (meshes || mouse || neurons.mouse ? (W: number, H: number, measure: (s: string) => number) => buildLadder(meshes, mouse, neurons.mouse, sectionAp, W, H, measure) : null), [meshes, mouse, neurons, sectionAp])
   const buildV11 = useMemo(() => (W: number, H: number) => buildCircuit('healthy', W, H), [])
   const buildV13 = useMemo(() => (human || mouse ? (W: number, H: number) => buildCellMix({ human, mouse }, W, H) : null), [human, mouse])
+  // How the current drawing goes on the export sheet, built from the same data as the screen.
+  const exportSpec = useMemo((): ExportSpec | null => {
+    const measure = (s: string) => canvasMeasure(document.createElement('canvas').getContext('2d')!)(s)
+    if (drawing === 'V-08') return neurons.human || neurons.mouse ? { build: (W, H, sc) => buildNeurons(neurons, W, H, { scale: sc }), scaleKind: 'mag', method: 'Reconstructions read live from the Allen Cell Types API, set upright with each specimen’s alignment. Axons left out.' } : null
+    if (drawing === 'V-09') return human || mouse ? { build: (W, H, sc) => buildDetail({ human, mouse }, W, H, { scale: sc }), scaleKind: 'mag', method: 'Cells drawn as 10 µm discs; counts are typed cells in one section, not per volume. Section insets not to scale.' } : null
+    if (drawing === 'V-10') return meshes && mouse && neurons.mouse ? { build: (W, H) => buildLadder(meshes, mouse, neurons.mouse, sectionAp, W, H, measure), scaleKind: 'frames', method: METHOD_3D } : null
+    if (drawing === 'V-11') return { build: (W, H) => buildCircuit('healthy', W, H), scaleKind: 'diagram', method: `The classic rate model of the basal ganglia, simplified. ${CIRCUIT_CREDIT}` }
+    if (drawing === 'V-13') return human || mouse ? { build: (W, H) => buildCellMix({ human, mouse }, W, H), scaleKind: 'diagram', method: 'Typed cells in the striatum of the current human plane and mouse section; each square is 1 %.' } : null
+    if (drawing === 'V-14') return human || mouse ? { build: (W, H) => buildScheduleSheet({ human, mouse }, W, H), scaleKind: 'diagram', method: 'Cell types as each atlas’s own taxonomy names them.' } : null
+    return null
+  }, [drawing, neurons, human, mouse, meshes, sectionAp])
+  const exportWaiting = drawing === 'V-17' ? 'the learning path is a guide, not a drawing; export the drawings it opens' : is3D(drawing) ? 'the atlas is still loading'
+    : drawing === 'V-08' ? 'the neurons are still loading' : drawing === 'V-10' ? 'the atlas, section and neuron are still loading' : 'the sections are still loading'
   const isDefaultAngle = view3d.yaw === DEFAULT_VIEWS[turn].yaw && view3d.pitch === DEFAULT_VIEWS[turn].pitch
 
   return (
@@ -305,12 +339,12 @@ export default function App() {
                 view={view3d} onView={onView3d} draft={draft} onDraft={setDragDraft}
                 datasets={d.datasets} onCredits={() => setDialog('credits')}
                 section={mouse} sectionAp={sectionAp} sectionLoad={mouseLoad} onPickAp={onPickAp} nearestLabel={nearestLabel} />
-            : drawing === 'V-08' ? <StageBuilt title="Neurons at one scale" subtitle="An upper-layer pyramidal neuron from each species, from the Allen Cell Types Database, set upright, on one ground line. Axons are left out" datasets={d.datasets} onCredits={() => setDialog('credits')} load={neuronLoad} loadingWhat="the neurons" onRetry={() => { setNeuronErr(null); setNeuronTry(t => t + 1) }} build={buildV08} tall={1.3} />
-            : drawing === 'V-09' ? <StageBuilt title="Detail callout" subtitle="The same 0.3 × 0.3 mm window called out of the human and mouse striatum, at one scale" datasets={d.datasets} onCredits={() => setDialog('credits')} load={sectionsLoad} loadingWhat="the sections" onRetry={() => setRetry(r => ({ human: r.human + 1, mouse: r.mouse + 1 }))} build={buildV09} tall={1.6} />
-            : drawing === 'V-10' ? <StageBuilt title="Scale ladder" subtitle="From the whole mouse brain to one neuron, in four steps; each step is magnified by the factor on its arrow" datasets={d.datasets} onCredits={() => setDialog('credits')} load={ladderLoad} loadingWhat="the ladder" onRetry={() => { setMeshErr(null); setMeshTry(t => t + 1); setNeuronErr(null); setNeuronTry(t => t + 1) }} build={buildV10} tall={4.6} />
-            : drawing === 'V-11' ? <StageBuilt title="The basal ganglia loop" subtitle="Direct, indirect and hyperdirect paths, as the classic rate model draws them" datasets={d.datasets} onCredits={() => setDialog('credits')} load={IDLE} loadingWhat="the diagram" onRetry={() => {}} build={buildV11} tall={0.8} />
-            : drawing === 'V-13' ? <StageBuilt title="Cell mix by species" subtitle="The cell types of the striatum in the current human plane and mouse section" datasets={d.datasets} onCredits={() => setDialog('credits')} load={sectionsLoad} loadingWhat="the sections" onRetry={() => setRetry(r => ({ human: r.human + 1, mouse: r.mouse + 1 }))} build={buildV13} tall={2.6} />
-            : drawing === 'V-14' ? <StageSchedule human={human} mouse={mouse} load={sectionsLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} />
+            : drawing === 'V-08' ? <StageBuilt key="V-08" title="Neurons at one scale" subtitle="An upper-layer pyramidal neuron from each species, from the Allen Cell Types Database, set upright, on one ground line. Axons are left out" datasets={d.datasets} onCredits={() => setDialog('credits')} load={pairLoad} loadingWhat="the neurons" onRetry={retryNeurons} build={buildV08} tall={1.3} stackBelow={560} />
+            : drawing === 'V-09' ? <StageBuilt key="V-09" title="Detail callout" subtitle="The same 0.3 × 0.3 mm window called out of the human and mouse striatum, at one scale" datasets={d.datasets} onCredits={() => setDialog('credits')} load={sectionsLoad} loadingWhat="the sections" onRetry={retrySections} build={buildV09} tall={1.9} stackBelow={760} />
+            : drawing === 'V-10' ? <StageBuilt key="V-10" title="Scale ladder" subtitle="From the whole mouse brain to one neuron, in four steps; each step is magnified by the factor on its arrow" datasets={d.datasets} onCredits={() => setDialog('credits')} load={ladderLoad} loadingWhat="the ladder" onRetry={retryLadder} build={buildV10} tall={4.8} stackBelow={760} />
+            : drawing === 'V-11' ? <StageBuilt key="V-11" title="The basal ganglia loop" subtitle="Direct, indirect and hyperdirect paths, as the classic rate model draws them" datasets={d.datasets} onCredits={() => setDialog('credits')} load={IDLE} loadingWhat="the diagram" onRetry={() => {}} build={buildV11} tall={1.1} />
+            : drawing === 'V-13' ? <StageBuilt key="V-13" title="Cell mix by species" subtitle="The cell types of the striatum in the current human plane and mouse section" datasets={d.datasets} onCredits={() => setDialog('credits')} load={sectionsLoad} loadingWhat="the sections" onRetry={retrySections} build={buildV13} tall={3} stackBelow={680} />
+            : drawing === 'V-14' ? <StageSchedule human={human} mouse={mouse} load={sectionsLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onRetry={retrySections} />
             : drawing === 'V-17' ? <StageLearning onOpen={pick} available={id => !!drawingById(id)} />
             : null}
 
@@ -329,7 +363,7 @@ export default function App() {
 
       {dialog === 'credits' && <CreditsDialog ids={allIds} bytes={bytes} onClear={() => client.clearCache()} onClose={closeDialog}
         counts={index ? { planes: index.human.planes.length, sections: index.mouse.sections.length, unregistered: index.mouse.sections.filter(s => !s.ccfRows).length } : null} />}
-      {dialog === 'export' && <ExportDialog drawing={drawing} sections={[human, mouse]} focus={FOCUS_DEFAULT} meshes={meshes} view3d={view3d} mouse={mouse} human={human} neurons={neurons} sectionAp={sectionAp} onClose={closeDialog} />}
+      {dialog === 'export' && <ExportDialog drawing={drawing} sections={[human, mouse]} focus={FOCUS_DEFAULT} meshes={meshes} view3d={view3d} mouse={mouse} spec={exportSpec} waiting={exportWaiting} sectionAp={sectionAp} onClose={closeDialog} />}
       {dialog === 'help' && <HelpDialog drawings={DRAWINGS} onClose={closeDialog} />}
     </div>
   )

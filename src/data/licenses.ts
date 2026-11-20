@@ -30,7 +30,8 @@ export type DatasetId =
   | 'wmb-taxonomy'
   | 'allen-ccf-2020'
   | 'allen-ccf-2020-volume'
-  | 'allen-cell-types'
+  | 'allen-cell-types-human'
+  | 'allen-cell-types-mouse'
   | 'hmba-bg-merscope-human'
   | 'hmba-bg-taxonomy'
 
@@ -113,15 +114,29 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     citation: 'Wang Q, Ding SL, Li Y, et al. The Allen Mouse Brain Common Coordinate Framework: A 3D Reference Atlas. Cell 181, 936–953.e20 (2020).',
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/Allen-CCF-2020.html',
   }),
-  'allen-cell-types': entry('allen-cell-types', {
-    cite: 'Gouwens et al., Nat Neurosci 2019, doi:10.1038/s41593-019-0417-0; Berg et al., Nature 2021, doi:10.1038/s41586-021-03813-8',
-    title: 'Allen Cell Types Database (neuron reconstructions)',
-    short: 'Neuron shapes',
+  // The Allen citation policy asks for the database as a dataset, plus the paper
+  // that describes the data where there is one (Gouwens 2019 for mouse visual
+  // cortex; no paper is confirmed for this 2016 human specimen).
+  'allen-cell-types-human': entry('allen-cell-types-human', {
+    cite: 'Allen Cell Types Database [dataset], celltypes.brain-map.org',
+    title: 'Allen Cell Types Database, human neuron reconstruction',
+    short: 'Human neuron shape',
+    species: 'human',
+    release: 'live from the API, checked 2026-11-20',
+    license: 'allen-terms',
+    credit: 'Allen Institute for Brain Science',
+    citation: 'Allen Institute for Brain Science (2015). Allen Cell Types Database [dataset]. Available from celltypes.brain-map.org.',
+    source: 'https://celltypes.brain-map.org/',
+  }),
+  'allen-cell-types-mouse': entry('allen-cell-types-mouse', {
+    cite: 'Allen Cell Types Database [dataset]; Gouwens et al., Nat Neurosci 2019, doi:10.1038/s41593-019-0417-0',
+    title: 'Allen Cell Types Database, mouse neuron reconstruction',
+    short: 'Mouse neuron shape',
     species: 'mouse',
     release: 'live from the API, checked 2026-11-20',
     license: 'allen-terms',
     credit: 'Allen Institute for Brain Science',
-    citation: 'Allen Cell Types Database, Allen Institute for Brain Science, celltypes.brain-map.org. Mouse: Gouwens NW, Sorensen SA, Berg J, et al. Nature Neuroscience 22, 1182–1195 (2019). Human: Berg J, Sorensen SA, Ting JT, et al. Nature 598, 151–158 (2021).',
+    citation: 'Allen Institute for Brain Science (2015). Allen Cell Types Database [dataset]. Available from celltypes.brain-map.org. Gouwens NW, Sorensen SA, Berg J, et al. Classification of electrophysiological and morphological neuron types in the mouse visual cortex. Nature Neuroscience 22, 1182–1195 (2019).',
     source: 'https://celltypes.brain-map.org/',
   }),
   'hmba-bg-merscope-human': entry('hmba-bg-merscope-human', {
@@ -132,7 +147,7 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     // Cell tables and region outlines come from two releases of the dataset.
     release: '2026-11-01 (cells), 2025-06-30 (outlines)',
     license: 'cc-by-nc',
-    credit: 'Allen Institute for Brain Science, BICAN Human and Mammalian Brain Atlas',
+    credit: 'Allen Institute for Brain Science',
     citation: HEWITT_2026,
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/HMBA-Spatial-BG.html',
   }),
@@ -143,7 +158,7 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     species: 'human',
     release: '2026-10-31',
     license: 'cc-by-nc',
-    credit: 'Allen Institute for Brain Science, BICAN Human and Mammalian Brain Atlas',
+    credit: 'Allen Institute for Brain Science',
     citation: JOHANSEN_2026,
     source: 'https://alleninstitute.github.io/abc_atlas_access/descriptions/HMBA-BG-taxonomy.html',
   }),

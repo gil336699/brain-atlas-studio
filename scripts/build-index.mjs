@@ -9,8 +9,7 @@
 // on every row. Each file's size and ETag are stored, so the app can tell when
 // the source changed and the index needs rebuilding.
 import fs from 'node:fs'
-
-const BUCKET = 'https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com'
+import { BUCKET, head, lines } from './remote.mjs'
 
 const MOUSE = {
   dataset: 'Zhuang-ABCA-1',
@@ -28,60 +27,9 @@ const HUMAN = {
   },
 }
 
-const NL = 0x0a
 const COMMA = 0x2c
 const dec = new TextDecoder()
 
-// Yields { line, start, end } for each line of a remote file, where start and
-// end are absolute byte offsets (end excludes the newline). If the server drops
-// the connection, reading resumes from the last whole line with a range request.
-async function* lines(path) {
-  let carry = new Uint8Array(0)
-  let base = 0 // absolute offset of carry[0]
-  let reader = null
-  let retries = 0
-  const open = async () => {
-    const res = await fetch(`${BUCKET}/${path}`, base ? { headers: { Range: `bytes=${base}-` } } : {})
-    if (!(res.ok || res.status === 206) || !res.body) throw new Error(`${path}: HTTP ${res.status}`)
-    reader = res.body.getReader()
-    carry = new Uint8Array(0)
-  }
-  await open()
-  for (;;) {
-    let value, done
-    try {
-      ;({ value, done } = await reader.read())
-    } catch (err) {
-      if (++retries > 20) throw err
-      // A connection that closes after the last byte is just the end of the file.
-      const { size } = await head(path)
-      if (base + carry.length >= size) break
-      console.log(`${path}: connection dropped at byte ${base.toLocaleString()}, resuming (${retries})`)
-      await new Promise(r => setTimeout(r, 1000 * retries))
-      await open()
-      continue
-    }
-    if (done) break
-    const buf = new Uint8Array(carry.length + value.length)
-    buf.set(carry, 0)
-    buf.set(value, carry.length)
-    let s = 0
-    for (let i = 0; i < buf.length; i++) {
-      if (buf[i] === NL) {
-        yield { line: buf.subarray(s, i), start: base + s, end: base + i, next: base + i + 1 }
-        s = i + 1
-      }
-    }
-    carry = buf.slice(s)
-    base += s
-  }
-  // A last line without a newline ends at the end of the file, not one byte past it.
-  if (carry.length) yield { line: carry, start: base, end: base + carry.length, next: base + carry.length }
-}
-async function head(path) {
-  const res = await fetch(`${BUCKET}/${path}`, { method: 'HEAD' })
-  return { path, size: Number(res.headers.get('content-length')), etag: (res.headers.get('etag') || '').replaceAll('"', '') }
-}
 function field(line, index) {
   let k = 0
   let s = 0

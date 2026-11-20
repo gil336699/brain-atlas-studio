@@ -4,10 +4,7 @@ import { DATASETS, type DatasetId } from '../data/licenses'
 import type { SectionData } from '../data/types'
 import { renderSheetPNG } from '../export/png'
 import { magLabel, sheetLayout, sheetSVG, titleRows, type ViewKind } from '../export/sheet'
-import { METHOD_3D, renderSheet3DPNG, sheet3DLayout, sheet3DSVG, sheetFromBuild, titleRows3D, type Sheet3D } from '../export/sheet3d'
-import type { Neuron } from '../data/neurons'
-import { buildDetail, buildLadder, buildNeurons } from '../viewsDetail/build'
-import { buildCellMix, buildCircuit, buildScheduleSheet } from '../viewsDiagram/build'
+import { renderSheet3DPNG, sheet3DLayout, sheet3DSVG, sheetFromBuild, titleRows3D, type ExportSpec, type Sheet3D } from '../export/sheet3d'
 import { canvasMeasure } from '../draw/section'
 import type { Mesh } from '../geom/surface'
 import type { Drawing, DrawingId } from '../views/drawings'
@@ -65,14 +62,16 @@ interface ExportProps {
   meshes: Record<string, Mesh> | null
   view3d: View3D
   mouse: SectionData | null
-  human: SectionData | null
-  neurons: { human: Neuron; mouse: Neuron } | null
+  /** Every other drawing: how it is built for the sheet, or null while its data is missing. */
+  spec: ExportSpec | null
+  /** Why there is nothing to export yet, for the message and the disabled button. */
+  waiting: string
   sectionAp: number | null
   onClose: () => void
 }
 const SECTION_KIND: Partial<Record<DrawingId, ViewKind>> = { 'V-01': 'pair', 'V-02': 'scale', 'V-04': 'confidence' }
 
-export function ExportDialog({ drawing, sections, focus, meshes, view3d, mouse, human, neurons, sectionAp, onClose }: ExportProps) {
+export function ExportDialog({ drawing, sections, focus, meshes, view3d, mouse, spec, waiting, sectionAp, onClose }: ExportProps) {
   const [format, setFormat] = useState<'svg' | 'png'>('svg')
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<string | null>(null)
@@ -88,14 +87,8 @@ export function ExportDialog({ drawing, sections, focus, meshes, view3d, mouse, 
   const make3 = useMemo(() => (): Sheet3D | null => {
     const measure = canvasMeasure(document.createElement('canvas').getContext('2d')!)
     if (is3D(drawing)) return meshes ? sheet3DLayout(drawing, meshes, view3d, measure, { section: mouse, sectionAp }) : null
-    if (drawing === 'V-08') return neurons ? sheetFromBuild(drawing, (W, H, sc) => buildNeurons(neurons, W, H, { scale: sc }), 'mag', 'Reconstructions read live from the Allen Cell Types API, set upright with each specimen’s alignment. Axons left out.') : null
-    if (drawing === 'V-09') return human || mouse ? sheetFromBuild(drawing, (W, H, sc) => buildDetail({ human, mouse }, W, H, { scale: sc }), 'mag', 'Cells drawn as 10 µm discs; counts are cells in one section, not per volume.') : null
-    if (drawing === 'V-10') return meshes && mouse && neurons ? sheetFromBuild(drawing, (W, H) => buildLadder(meshes, mouse, neurons.mouse, sectionAp, W, H, measure), 'frames', METHOD_3D) : null
-    if (drawing === 'V-11') return sheetFromBuild(drawing, (W, H) => buildCircuit('healthy', W, H), 'diagram', 'The classic rate model of the basal ganglia (Albin, Young and Penney 1989; DeLong 1990), simplified.')
-    if (drawing === 'V-13') return human || mouse ? sheetFromBuild(drawing, (W, H) => buildCellMix({ human, mouse }, W, H), 'diagram', 'Cells in the striatum of the current human plane and mouse section; each square is 1 %.') : null
-    if (drawing === 'V-14') return human || mouse ? sheetFromBuild(drawing, (W, H) => buildScheduleSheet({ human, mouse }, W, H), 'diagram', 'Cell types as each atlas’s own taxonomy names them.') : null
-    return null
-  }, [drawing, meshes, view3d, mouse, human, neurons, sectionAp])
+    return spec ? sheetFromBuild(drawing, spec.build, spec.scaleKind, spec.method) : null
+  }, [drawing, meshes, view3d, mouse, spec, sectionAp])
   useEffect(() => {
     const t = setTimeout(() => { setLayout3(make3()); setPreparing(false) }, 30)
     return () => clearTimeout(t)
@@ -127,7 +120,6 @@ export function ExportDialog({ drawing, sections, focus, meshes, view3d, mouse, 
       setFailed(err instanceof Error ? err.message : String(err))
     } finally { setBusy(false) }
   }
-  const waiting = drawing === 'V-17' ? 'the learning path is a guide, not a drawing; export the drawings it opens' : is3D(drawing) ? 'the atlas is still loading' : drawing === 'V-08' ? 'the neurons are still loading' : drawing === 'V-10' ? 'the atlas, section and neuron are still loading' : 'the sections are still loading'
   return (
     <Modal title="Export sheet" lede="An A3 landscape drawing sheet with a title block that names every dataset, its license and its credit." onClose={onClose}>
       <fieldset className="seg" style={{ marginBottom: 14 }} aria-label="File format">

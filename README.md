@@ -148,6 +148,7 @@ The limits of this approach, honestly: the mouse region lines are as good as the
 - The neurons in V-08 and V-10 are cortical pyramidal cells: the Allen Cell Types Database has no reconstructed striatal neurons. V-10 says so.
 - The 3D drawings are mouse only: the human 3D atlas is hosted without the browser access (CORS) the app needs. They show one hemisphere, sampled every 40 µm.
 - Two labels' leader lines can run close to each other or past another label's anchor. Line quality is being polished.
+- Very long dataset credits are set a little smaller in the exported title block so they stay inside it.
 - Not yet checked: Safari and Firefox, real touch devices, a screen reader in person, and opening the SVG in Illustrator.
 
 ## Development
@@ -169,12 +170,12 @@ npm run index     # rebuild public/data-index.json from the atlas (about 7 minut
 | `src/views/` | The drawing index |
 | `src/viewsDetail/` | Neurons, detail callouts and the scale ladder, built as geometry |
 | `src/viewsDiagram/` | The circuit, the cell mix and the schedule, built as geometry |
-| `src/draw/` | Drawing tokens, the section drawing, the key and the stage layout |
+| `src/draw/` | Drawing tokens, the section drawing, the key, the stage layout and small chart helpers |
 | `src/export/` | The A3 sheets as SVG and PNG, for sections and 3D drawings |
 | `src/worker/` | The data worker and its messages |
 | `src/components/` | The stage, dialogs, badges and tooltips |
 | `src/lib/` | Small helpers |
-| `scripts/` | The index builder and `check-live.sh` |
+| `scripts/` | The index builder, its shared reader for the atlas bucket, and `check-live.sh` |
 | `public/` | The data index |
 | `test-fixtures/` | Small real rows from each table |
 

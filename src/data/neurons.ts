@@ -112,8 +112,11 @@ export async function loadNeuron(specimenId: number, signal?: AbortSignal): Prom
   const a = sp.alignment3d
   const tvr = a ? Array.from({ length: 12 }, (_, i) => Number(a[`tvr_${String(i).padStart(2, '0')}`])) : null
   const nodes = alignNodes(parseSWC(await swc.text()), tvr && tvr.every(Number.isFinite) ? tvr : null)
+  // A body that parses to nothing (an error page sent with status 200, say) must not be drawn as a cell.
+  if (!nodes.some(n => n.parent === -1)) throw new Error(`The reconstruction of specimen ${specimenId} holds no traced cell.`)
   const { chains, somaR } = chainTree(nodes)
   const bbox = dendriteBox(chains)
+  if (!bbox.every(Number.isFinite) || !(bbox[3] - bbox[1] > 0)) throw new Error(`The reconstruction of specimen ${specimenId} has no dendrites to draw.`)
   const organism = sp.donor?.organism?.name ?? ''
   return {
     specimenId, name: sp.name, species: /homo/i.test(organism) ? 'human' : 'mouse',
