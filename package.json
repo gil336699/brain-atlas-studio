@@ -1,7 +1,7 @@
 {
   "name": "brain-atlas-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Explore, learn from and draw the brain's cell atlas, with human and mouse side by side, from live open data.",
   "license": "MIT",
   "type": "module",

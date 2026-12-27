@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 2026-12-27
+
+- **PNG sheets open at their real size.** The file now says it has 150 pixels to the inch, so the A3 sheet opens at 420 × 297 mm in Illustrator and other programs. Before, the file gave no size, and Illustrator opened the sheet about twice too big, at 875 × 619 mm. This goes for every drawing. The picture itself is the same, pixel for pixel, and SVG sheets were already the right size.
+- Checked with sheets exported from Chrome and from WebKit, the engine Safari uses. There are 136 tests, 6 of them new.
+
 ## 1.0.0 2026-11-20
 
 The whole drawing set as planned: 21 drawings from whole brain to single neurons, across four species, through disease, ageing and development. This release adds the disease lens, four species, the brain over a lifetime and a gene lens, and polishes the line art.

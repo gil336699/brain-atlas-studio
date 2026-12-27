@@ -114,7 +114,7 @@ Each license was checked against the dataset's own page in the Allen Brain Cell 
 | Drawing picker | Pick any drawing; the list is grouped like a sheet index |
 | Mouse section slider, ‹ and › | Move front to back through 147 mouse sections; the section loads when you let go, or after a short pause |
 | Human plane | Pick one of 19 human planes; each shows its cells and download size |
-| Export | Open the export dialog: SVG (vector) or PNG (150 dpi) |
+| Export | Open the export dialog: SVG (vector) or PNG (150 dpi); both open at real A3 size in other programs |
 | Credits | Datasets, licenses, credits, citations and sources; clear the downloaded data |
 | Shaded, Line art (V-05, V-07) | Pastel local colour with soft shade, or lines only with hidden lines removed |
 | Take apart (V-05) | Slide to take the parts apart or put them back |

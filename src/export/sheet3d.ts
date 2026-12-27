@@ -11,7 +11,7 @@ import { buildExploded, buildKeyPlan, buildOrtho, buildSeeThrough, type Built3D,
 import { describeView, keyPlanAreas, type Drawing3D, type View3D } from '../views3d/layout'
 import type { DrawingId } from '../views/drawings'
 import { builtSVG, paintBuilt } from '../views3d/paint'
-import { drawTitleBlockPNG } from './png'
+import { canvasPNG, drawTitleBlockPNG } from './png'
 import { bestMag, datasetRows, magLabel, MAGS, SHEET, sectionGroupsSVG, titleBlockSVG } from './sheet'
 
 /** Build resolution: px per sheet mm. */
@@ -160,5 +160,5 @@ export function renderSheet3DPNG(s: Sheet3D, dpi = 150): Promise<Blob> {
     label(ctx, `Section A at ${magLabel(mag)}`, rect.x * k, (rect.y + rect.h + 5) * k, { size: 9.8, color: SUB })
   }
   drawTitleBlockPNG(ctx, titleRows3D(s), k)
-  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The PNG could not be made.'))), 'image/png'))
+  return canvasPNG(canvas, dpi)
 }

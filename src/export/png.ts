@@ -4,6 +4,7 @@ import type { SectionData } from '../data/types'
 import { canvasMeasure, drawCells, drawConfidence, drawLines, drawTags, label, lengthLabel, niceLength, placeTags, type Transform } from '../draw/section'
 import { keyRow, legendItems } from '../draw/legend'
 import { ACCENT, CONF_BANDS, CONTEXT, FOCUS, FONT, INK, PAPER, SUB } from '../draw/tokens'
+import { withPrintSize } from './pngSize'
 import { KEY_MM, keyY, magLabel, NOTE_MM, paneHead, rowSize, SHEET, titleRows, type SheetLayout } from './sheet'
 
 const PX_PER_MM = 96 / 25.4
@@ -55,7 +56,13 @@ export function renderSheetPNG(layout: SheetLayout, dpi = 150): Promise<Blob> {
     label(ctx, item.text, tx, ky, { size: keySize, color: item.quiet ? SUB : INK })
   }
   drawTitleBlockPNG(ctx, titleRows(layout), k)
-  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The PNG could not be made.'))), 'image/png'))
+  return canvasPNG(canvas, dpi)
+}
+
+/** The canvas as a PNG file that says its real size: `dpi` pixels to the inch. */
+export async function canvasPNG(canvas: HTMLCanvasElement, dpi: number): Promise<Blob> {
+  const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The PNG could not be made.'))), 'image/png'))
+  return withPrintSize(png, dpi)
 }
 
 /** The title block on a canvas whose units are px at 96 per inch (k px per mm), as in the SVG. */
