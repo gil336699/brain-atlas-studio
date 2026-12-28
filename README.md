@@ -164,7 +164,7 @@ The limits of this approach, honestly: the mouse region lines are as good as the
 - The neurons in V-08 and V-10 are cortical pyramidal cells: the Allen Cell Types Database has no reconstructed striatal neurons. V-10 says so.
 - The 3D drawings are mouse only: the human 3D atlas is hosted without the browser access (CORS) the app needs. They show one hemisphere, sampled every 40 µm.
 - Two labels' leader lines can run close to each other or past another label's anchor. Line quality is being polished.
-- Very long dataset credits are set a little smaller in the exported title block so they stay inside it.
+- Long dataset credits are set a little smaller in the exported title block, and the longest take two lines, so they stay whole and inside it.
 - The Parkinson's samples hold few dopamine neurons (1 to 49 each), so the groups overlap; V-12 says so. One team's 16 nigra samples hold almost no neurons and are left out, as are 3 samples with fewer than 100 neurons.
 - The Alzheimer's nuclei were sorted to about 70 % neurons, so V-18 shows shares within neurons or within the other cells, never of the whole caudate.
 - In the aging data, unsorted samples hold few neurons, most of all in the dorsal striatum, and dorsal samples take in deep cortex, so V-19 takes neuron types from neuron-sorted libraries, keeps ventral and dorsal samples apart, and never draws the share of neurons.

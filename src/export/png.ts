@@ -5,7 +5,7 @@ import { canvasMeasure, drawCells, drawConfidence, drawLines, drawTags, label, l
 import { keyRow, legendItems } from '../draw/legend'
 import { ACCENT, CONF_BANDS, CONTEXT, FOCUS, FONT, INK, PAPER, SUB } from '../draw/tokens'
 import { withPrintSize } from './pngSize'
-import { KEY_MM, keyY, magLabel, NOTE_MM, paneHead, rowSize, SHEET, titleRows, type SheetLayout } from './sheet'
+import { KEY_MM, keyY, magLabel, NOTE_MM, paneHead, SHEET, titleBlockRows, titleRows, type SheetLayout } from './sheet'
 
 const PX_PER_MM = 96 / 25.4
 
@@ -75,13 +75,9 @@ export function drawTitleBlockPNG(ctx: CanvasRenderingContext2D, rows: [string, 
   ctx.moveTo(x0 + tw / 3, ty)
   ctx.lineTo(x0 + tw / 3, ty + th)
   ctx.stroke()
-  const dataRows = Math.max(1, rows.length - 4)
-  const step1 = Math.min(8.2, (SHEET.titleH - 9) / Math.max(1, dataRows - 1)) * k
-  rows.forEach(([key, val], i) => {
-    const col = i < 4 ? 0 : 1, row = i < 4 ? i : i - 4
-    const x = x0 + 3 * k + col * (tw / 3), y = ty + 7 * k + row * (col ? step1 : 8.2 * k)
-    const strong = col === 1
-    label(ctx, key, x, y, { size: 8.3, color: strong ? INK : SUB, weight: strong ? 700 : 400 })
-    label(ctx, val, x + (col ? 30 : 20) * k, y, { size: col ? 7.9 * (rowSize(val) / 2.1) : 9.4 })
-  })
+  for (const r of titleBlockRows(rows)) {
+    const x = x0 + 3 * k + r.col * (tw / 3), y = ty + r.y * k, strong = r.col === 1
+    label(ctx, r.key, x, y, { size: 8.3, color: strong ? INK : SUB, weight: strong ? 700 : 400 })
+    r.lines.forEach((line, q) => label(ctx, line, x + (strong ? 30 : 20) * k, y + q * r.lead * k, { size: strong ? 7.9 * (r.size / 2.1) : 9.4 }))
+  }
 }

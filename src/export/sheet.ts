@@ -144,11 +144,35 @@ export function sectionGroupsSVG(d: SectionData, T: Transform, focus: GroupKey[]
   return parts
 }
 
-/** The title block: project, drawing, scale and date at the left; one row per dataset (license, title, release, credit) at the right. */
 /** Room for a dataset row's text in the title block, mm: the right two thirds, less the key column. */
 const ROW_MM = (SHEET.w - 2 * SHEET.margin) * (2 / 3) - 36
-/** A dataset row's type size, mm: 2.1, or smaller (not under 1.6) so a long credit and citation stay inside the block. */
-export const rowSize = (val: string) => Math.max(1.6, Math.min(2.1, ROW_MM / (val.length * 0.53)))
+/** A dataset row's type size, mm: at most 2.1, and never under 1.6, the smallest that still reads on paper. */
+const ROW_TYPE = { max: 2.1, min: 1.6 }
+/** A character's width in type sizes, in the PNG's font, the wider of the two: over a full row, and over the widest part of one. */
+const CHAR = { row: 0.53, part: 0.55 }
+
+export interface TitleRow { key: string; lines: string[]; size: number; lead: number; col: 0 | 1; y: number }
+
+/**
+ * Where the title block's rows go, for the SVG and the PNG alike, in mm from the block's top: project, drawing, scale and
+ * date in the left third, then one row per dataset (license, title, release, credit) in the rest. A row too long for one
+ * line takes two or more, so a license's credit never runs off the sheet, and the rows after it move down.
+ */
+export function titleBlockRows(rows: [string, string][]): TitleRow[] {
+  const set = rows.map(([key, val], i): TitleRow => {
+    if (i < 4) return { key, lines: [val], size: 2.5, lead: 0, col: 0, y: 7 + i * 8.2 }
+    const one = ROW_MM / (val.length * CHAR.row)
+    if (one >= ROW_TYPE.min) return { key, lines: [val], size: Math.min(ROW_TYPE.max, one), lead: 0, col: 1, y: 0 }
+    const lines = wrapLabel(val, ROW_MM, t => t.length * CHAR.part * ROW_TYPE.min)
+    const size = Math.min(ROW_TYPE.max, ROW_MM / (Math.max(...lines.map(t => t.length)) * CHAR.part))
+    return { key, lines, size, lead: size * 1.35, col: 1, y: 0 }
+  })
+  const data = set.slice(4), extra = (r: TitleRow) => (r.lines.length - 1) * r.lead
+  const step = Math.min(8.2, (SHEET.titleH - 9 - data.reduce((sum, r) => sum + extra(r), 0)) / Math.max(1, data.length - 1))
+  let above = 0
+  data.forEach((r, i) => { r.y = 7 + above + i * step; above += extra(r) })
+  return set
+}
 
 export function titleBlockSVG(rows: [string, string][]): string {
   // Title block: a ruled strip across the bottom of the sheet.
@@ -156,17 +180,13 @@ export function titleBlockSVG(rows: [string, string][]): string {
   const ty = h - margin - titleH
   const tb: string[] = [`<rect x="${margin}" y="${f(ty)}" width="${w - 2 * margin}" height="${titleH}" fill="none" stroke="${INK}" stroke-width="0.35"/>`]
   const colW = (w - 2 * margin) / 3
-  const dataRows = Math.max(1, rows.length - 4)
-  const step1 = Math.min(8.2, (titleH - 9) / Math.max(1, dataRows - 1))
-  rows.forEach(([key, val], i) => {
-    // Left third: project, drawing, scale, date. Right two thirds: one row per dataset.
-    const col = i < 4 ? 0 : 1, row = i < 4 ? i : i - 4
-    const x = margin + 3 + col * colW, y = ty + 7 + row * (col ? step1 : 8.2)
+  for (const r of titleBlockRows(rows)) {
+    const x = margin + 3 + r.col * colW, y = ty + r.y
     // Every dataset row's license key is bold, whatever the license is called.
-    const strong = col === 1
-    const size = col ? rowSize(val) : 2.5
-    tb.push(`<text x="${f(x)}" y="${f(y)}" font-size="2.2"${strong ? ' font-weight="700"' : ''} fill="${strong ? INK : SUB}">${esc(key)}</text><text x="${f(x + (col ? 30 : 20))}" y="${f(y)}" font-size="${f(size)}">${esc(val)}</text>`)
-  })
+    const strong = r.col === 1
+    tb.push(`<text x="${f(x)}" y="${f(y)}" font-size="2.2"${strong ? ' font-weight="700"' : ''} fill="${strong ? INK : SUB}">${esc(r.key)}</text>`)
+    r.lines.forEach((line, q) => tb.push(`<text x="${f(x + (strong ? 30 : 20))}" y="${f(y + q * r.lead)}" font-size="${f(r.size)}">${esc(line)}</text>`))
+  }
   tb.push(`<line x1="${f(margin + colW)}" y1="${f(ty)}" x2="${f(margin + colW)}" y2="${f(ty + titleH)}" stroke="${INK}" stroke-width="0.25"/>`)
   return `<g id="title-block" font-family="Helvetica, Arial, sans-serif" fill="${INK}">${tb.join('')}</g>`
 }

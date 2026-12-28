@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 2026-12-27
+
+- **Every credit is whole on the sheet.** The longest data credits ran out of the title block and off the paper on the Parkinson's lens (V-12) and the Alzheimer's lens (V-18), in the SVG and the PNG, so part of the credit their licenses ask for was missing in print. A credit too long for one readable line now takes two, and the rows after it move down. V-12's method line ran over in the PNG too, and is whole now.
+- The long credits on V-19 and V-20 fitted, but in the smallest type. They take two lines as well now, in larger type. The other sheets are the same as before.
+- Checked on all 20 sheets in Chrome, and with the four changed ones in WebKit, the engine Safari uses, and in Illustrator. There are 176 tests, 40 of them new.
+
 ## 1.0.1 2026-12-27
 
 - **PNG sheets open at their real size.** The file now says it has 150 pixels to the inch, so the A3 sheet opens at 420 × 297 mm in Illustrator and other programs. Before, the file gave no size, and Illustrator opened the sheet about twice too big, at 875 × 619 mm. This goes for every drawing. The picture itself is the same, pixel for pixel, and SVG sheets were already the right size.
