@@ -1,7 +1,7 @@
 // Brain Atlas Studio: a drawing set of the brain's cells and structures, human
 // and mouse, from live reads of the Allen Brain Cell Atlas, with license and
 // credit on every drawing and every export.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ComponentProps } from 'react'
 import { checkIndex, humanBytes, mouseBytes, type DataIndex } from './data/dataIndex'
 import { DATASETS, type DatasetId } from './data/licenses'
 import type { SectionData, Species } from './data/types'
@@ -28,6 +28,7 @@ import { loadTime, type TimeSummary } from './data/time'
 import { buildAging, buildDevelopment } from './viewsTime/build'
 import { buildDetail, buildLadder, buildNeurons } from './viewsDetail/build'
 import { buildCellMix, buildCircuit, buildScheduleSheet, CIRCUIT_CREDIT } from './viewsDiagram/build'
+import type { StageProbe } from './components/StageProbe'
 import { TooltipLayer } from './components/Tooltip'
 import { storage } from './lib/storage'
 import { DRAWINGS, drawingById, stepDrawing, type DrawingId } from './views/drawings'
@@ -45,7 +46,7 @@ const needsTime = (id: DrawingId) => id === 'V-19' || id === 'V-20'
 /** The primate planes a drawing needs: all three for the line-up, the macaque (with its genes) for the gene lens. */
 const primatesFor = (id: DrawingId): ('human' | 'macaque' | 'marmoset')[] => (id === 'V-21' ? ['human', 'macaque', 'marmoset'] : id === 'V-22' ? ['macaque'] : [])
 /** Drawings that use the current mouse section and human plane. */
-const USES_MOUSE = new Set<DrawingId>(['V-01', 'V-02', 'V-04', 'V-03', 'V-09', 'V-10', 'V-13', 'V-14', 'V-21'])
+const USES_MOUSE = new Set<DrawingId>(['V-01', 'V-02', 'V-04', 'V-03', 'V-09', 'V-10', 'V-13', 'V-14', 'V-21', 'X-01'])
 const USES_HUMAN = new Set<DrawingId>(['V-01', 'V-02', 'V-04', 'V-09', 'V-13', 'V-14'])
 const fromHash = (): DrawingId => {
   let id = ''
@@ -67,6 +68,7 @@ function creditLine(id: DrawingId): string {
   if (id === 'V-20') return 'Allen Institute for Brain Science, Developing Mouse Visual Cortex (Gao et al. 2025).'
   if (id === 'V-15') return 'Allen Institute for Brain Science, BICAN Human and Mammalian Brain Atlas (Johansen et al. 2026).'
   if (id === 'V-17') return 'A guide to the other drawings.'
+  if (id === 'X-01') return 'Mouse: Zhuang lab and Allen Institute (Zhang et al. 2023), names from Yao et al. 2023.'
   return 'Human: Allen Institute, BICAN HMBA. Mouse: Zhuang lab and Allen Institute (Zhang et al. 2023), names from Yao et al. 2023.'
 }
 
@@ -328,6 +330,20 @@ export default function App() {
     return () => window.removeEventListener('keydown', key)
   }, [dialog, step, pick, drawing, usesMouse, setDialog])
 
+  // The experiment's code loads the first time it opens; Escape goes back to the drawing before it.
+  const [Probe, setProbe] = useState<ComponentType<ComponentProps<typeof StageProbe>> | null>(null)
+  const [probeErr, setProbeErr] = useState(false)
+  const [probeSheet, setProbeSheet] = useState<ExportSpec | null>(null)
+  const before = useRef<DrawingId>('V-01')
+  useEffect(() => {
+    if (drawing !== 'X-01') { before.current = drawing; return }
+    let on = true
+    import('./components/StageProbe').then(m => { if (on) setProbe(() => m.StageProbe) }).catch(() => { if (on) setProbeErr(true) })
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog && !(e.target as HTMLElement).closest('[data-own-keys]')) pick(before.current) }
+    window.addEventListener('keydown', key)
+    return () => { on = false; window.removeEventListener('keydown', key) }
+  }, [drawing, dialog, pick])
+
   const d = drawingById(drawing)!
   const sections = useMemo(() => index?.mouse.sections ?? [], [index])
   const closeDialog = useCallback(() => { if (dialog === 'help') storage.set('bas.quickstart', '1'); setDialogNow(null); if (history.state?.dialog) history.back() }, [dialog])
@@ -402,13 +418,14 @@ export default function App() {
     if (drawing === 'V-18') return disease ? { build: (W, H) => buildAlzheimers(disease, W, H), scaleKind: 'diagram', method: `Nuclei per donor and type from the SEA-AD caudate taxonomy, counted by scripts/build-disease.mjs (built ${disease.built}); shares within neurons or within the other cells.` } : null
     if (drawing === 'V-15') return cross ? { build: (W, H) => buildMatching(cross, W, H), scaleKind: 'diagram', method: 'Cells per group and species from the basal ganglia cross-species taxonomy, read live; dot area is the share of a species’ sampled cells.' } : null
     if (drawing === 'V-22') return primates.macaque?.genes ? { build: (W, H, sc) => buildGeneLens(primates.macaque!, ['DRD1', 'DRD2'], 'Macaque', W, H, { scale: sc }), scaleKind: 'mag', method: 'Cells with about five or more transcripts of each gene (a value above 2 in the dataset’s example-gene table, MERSCOPE); each set thinned evenly.' } : null
+    if (drawing === 'X-01') return probeSheet
     // The line-up exports only once all four sections are in, never as a partial sheet.
     if (drawing === 'V-21') return mouse && primates.human && primates.macaque && primates.marmoset ? { build: (W, H, sc) => buildFourSpecies({ mouse, ...primates }, W, H, { scale: sc }), scaleKind: 'mag', method: 'Each species’ plane or section at one magnification; cells thinned evenly within each section.' } : null
     if (drawing === 'V-19') return time ? { build: (W, H) => buildAging(time, W, H), scaleKind: 'diagram', method: `Cells per sample from the aging mouse dataset, counted by scripts/build-time.mjs (built ${time.built}): neuron types within neurons of neuron-sorted libraries, the others within non-neuronal cells of unsorted libraries; ventral and dorsal samples apart.` } : null
     if (drawing === 'V-20') return time ? { build: (W, H) => buildDevelopment(time, W, H), scaleKind: 'diagram', method: `Cells per mouse from unsorted libraries of the developing visual cortex dataset (whole brain, then cerebrum and brainstem, then visual cortex), counted by scripts/build-time.mjs (built ${time.built}). Gao Y, et al. Nature 647, 127–142 (2025).` } : null
     return null
-  }, [drawing, neurons, human, mouse, meshes, sectionAp, disease, cross, time, primates])
-  const exportWaiting = drawing === 'V-17' ? 'the learning path is a guide, not a drawing; export the drawings it opens' : is3D(drawing) ? 'the atlas is still loading'
+  }, [drawing, neurons, human, mouse, meshes, sectionAp, disease, cross, time, primates, probeSheet])
+  const exportWaiting = drawing === 'X-01' ? 'lower the needle and stop it first' : drawing === 'V-17' ? 'the learning path is a guide, not a drawing; export the drawings it opens' : is3D(drawing) ? 'the atlas is still loading'
     : drawing === 'V-08' ? 'the neurons are still loading' : drawing === 'V-10' ? 'the atlas, section and neuron are still loading'
       : drawing === 'V-12' || drawing === 'V-18' ? 'the disease counts are still loading' : drawing === 'V-15' ? 'the taxonomy is still loading' : drawing === 'V-19' || drawing === 'V-20' ? 'the counts are still loading' : drawing === 'V-21' ? 'the four sections are still loading' : drawing === 'V-22' ? 'the macaque plane is still loading' : 'the sections are still loading'
   const isDefaultAngle = view3d.yaw === DEFAULT_VIEWS[turn].yaw && view3d.pitch === DEFAULT_VIEWS[turn].pitch
@@ -485,6 +502,12 @@ export default function App() {
             : drawing === 'V-19' ? <StageBuilt key="V-19" title="The striatum in old age" subtitle="Six cell types of the mouse striatum in young adult and old mice, each within its own group" datasets={d.datasets} onCredits={() => setDialog('credits')} load={timeLoad} loadingWhat="the counts" onRetry={() => { setTimeErr(null); setTimeTry(t => t + 1) }} build={buildV19} tall={1.6} stackBelow={900} />
             : drawing === 'V-20' ? <StageBuilt key="V-20" title="The cortex from embryo to adult" subtitle="The cell classes of the developing mouse cortex, one bar per mouse in age order: whole brain early, then cerebrum, then visual cortex" datasets={d.datasets} onCredits={() => setDialog('credits')} load={timeLoad} loadingWhat="the counts" onRetry={() => { setTimeErr(null); setTimeTry(t => t + 1) }} build={buildV20} tall={0.9} />
             : drawing === 'V-14' ? <StageSchedule human={human} mouse={mouse} load={sectionsLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onRetry={retrySections} />
+            : drawing === 'X-01' ? (Probe
+              ? <Probe section={mouse} load={mouseLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onSheet={setProbeSheet}
+                  onRetry={() => { setErrs(o => ({ ...o, mouse: null })); setRetry(r => ({ ...r, mouse: r.mouse + 1 })) }} />
+              : <main className="stage"><div className={`loading${probeErr ? ' error' : ''}`} role={probeErr ? 'alert' : 'status'}>
+                  {probeErr ? <><b>This part could not be loaded.</b><p style={{ margin: '6px 0' }}>The app may have been updated since you opened it.</p><button className="btn" onClick={() => location.reload()}>Reload the page</button></> : 'Loading…'}
+                </div></main>)
             : drawing === 'V-17' ? <StageLearning onOpen={pick} available={id => !!drawingById(id)} />
             : null}
 

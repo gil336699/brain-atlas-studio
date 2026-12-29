@@ -2,7 +2,7 @@
 // a grouped list of every drawing, like the sheet index of a drawing set.
 // Arrow keys move, Enter picks, Escape closes and returns focus.
 import { useEffect, useRef, useState } from 'react'
-import { DRAWINGS, GROUP_ORDER, drawingById, type DrawingId } from '../views/drawings'
+import { ALL_DRAWINGS, GROUP_ORDER, drawingById, type DrawingId } from '../views/drawings'
 
 export function DrawingPicker({ current, onPick }: { current: DrawingId; onPick: (id: DrawingId) => void }) {
   const [open, setOpen] = useState(false)
@@ -22,11 +22,11 @@ export function DrawingPicker({ current, onPick }: { current: DrawingId; onPick:
   const show = () => { setActive(current); setOpen(true) }
   const pick = (id: DrawingId) => { onPick(id); setOpen(false); btn.current?.focus() }
   const key = (e: React.KeyboardEvent) => {
-    const i = DRAWINGS.findIndex(x => x.id === active)
-    if (e.key === 'ArrowDown') setActive(DRAWINGS[Math.min(DRAWINGS.length - 1, i + 1)]!.id)
-    else if (e.key === 'ArrowUp') setActive(DRAWINGS[Math.max(0, i - 1)]!.id)
-    else if (e.key === 'Home') setActive(DRAWINGS[0]!.id)
-    else if (e.key === 'End') setActive(DRAWINGS[DRAWINGS.length - 1]!.id)
+    const i = ALL_DRAWINGS.findIndex(x => x.id === active)
+    if (e.key === 'ArrowDown') setActive(ALL_DRAWINGS[Math.min(ALL_DRAWINGS.length - 1, i + 1)]!.id)
+    else if (e.key === 'ArrowUp') setActive(ALL_DRAWINGS[Math.max(0, i - 1)]!.id)
+    else if (e.key === 'Home') setActive(ALL_DRAWINGS[0]!.id)
+    else if (e.key === 'End') setActive(ALL_DRAWINGS[ALL_DRAWINGS.length - 1]!.id)
     else if (e.key === 'Enter' || e.key === ' ') pick(active)
     else if (e.key === 'Escape') { setOpen(false); btn.current?.focus() }
     else if (e.key === 'Tab') { setOpen(false); return }
@@ -50,7 +50,7 @@ export function DrawingPicker({ current, onPick }: { current: DrawingId; onPick:
               <li key={g} role="presentation">
                 <div className="picker-group" id={`grp-${g.replace(/\s/g, '-')}`}>{g}</div>
                 <ul role="group" aria-labelledby={`grp-${g.replace(/\s/g, '-')}`}>
-                  {DRAWINGS.filter(x => x.group === g).map(x => (
+                  {ALL_DRAWINGS.filter(x => x.group === g).map(x => (
                     <li key={x.id} id={`dw-${x.id}`} role="option" aria-selected={x.id === current}
                       className={`${x.id === active ? 'active' : ''}${x.id === current ? ' current' : ''}`}
                       onClick={() => pick(x.id)} onPointerMove={() => setActive(x.id)}>

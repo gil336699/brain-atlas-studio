@@ -115,6 +115,9 @@ select { min-height: 28px; border-radius: var(--r-ctl); border: 1px solid var(--
   .pane-head { display: block; }
   .pane-head .badge-wrap { position: absolute; top: 0; right: 0; }
   .pane-head .pane-title { padding-right: 152px; min-height: 28px; }
+  .text-head { display: block; position: relative; }
+  .text-head > .lic { position: absolute; top: 0; right: 0; }
+  .text-head .pane-title { padding-right: 152px; min-height: 28px; }
 }
 /* Fingers need more room than a mouse: 44 px targets on touch screens. */
 @media (pointer: coarse) {
@@ -212,3 +215,22 @@ kbd { font: 600 12px var(--font); border: 1px solid var(--line); border-bottom-w
 .path .stop { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #B3241B; color: #FFFFFF; font-weight: 700; font-size: 14px; }
 .path h3 { margin: 4px 0 2px; font-size: var(--step-0); }
 .path p { margin: 0 0 8px; color: #5E5E63; font-size: var(--step--1); }
+
+/* X-01, find the striatum by ear: heading, drawing and controls in one column on the sheet. */
+/* The sheet is white in both themes, so its slider and checkbox are too. */
+.stage-probe { display: flex; flex-direction: column; min-height: auto; overflow: visible; color: #1D1D1F; color-scheme: light; padding: 10px 12px 12px; }
+.stage-probe .text-head .t { max-width: 100ch; }
+.stage-probe .text-head { margin-bottom: 8px; padding: 0 12px; }
+.probe-canvas { position: relative; flex: 1 0 auto; min-height: 300px; }
+.probe-bar { display: grid; gap: 8px; margin-top: 8px; padding: 0 12px; font-size: var(--step--1); }
+.probe-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.probe-row .k { color: #5E5E63; }
+.probe-bar .btn { background: #FFFFFF; color: #1D1D1F; border-color: #D2D2D7; display: inline-flex; align-items: center; gap: 6px; }
+.probe-bar .btn.primary { background: #1D1D1F; color: #FFFFFF; border-color: #1D1D1F; }
+.probe-bar .btn.primary[aria-pressed=true] { background: #B3241B; border-color: #B3241B; }
+/* A held button must never select text or open the phone's menu. */
+.probe-hold { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.probe-check { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
+.probe-check input { accent-color: #B3241B; width: 16px; height: 16px; margin: 0; }
+@media (pointer: coarse) { .probe-check { min-height: 44px; } }
+@media (max-width: 440px) { .probe-row input[type=range] { flex: 1 1 60%; width: auto; } }

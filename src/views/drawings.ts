@@ -2,8 +2,8 @@
 // sheet list. The picker, the keyboard and the address (#V-05) all read it.
 import type { DatasetId } from '../data/licenses'
 
-export type DrawingId = 'V-01' | 'V-02' | 'V-03' | 'V-04' | 'V-05' | 'V-06' | 'V-07' | 'V-08' | 'V-09' | 'V-10' | 'V-11' | 'V-12' | 'V-13' | 'V-14' | 'V-15' | 'V-17' | 'V-18' | 'V-19' | 'V-20' | 'V-21' | 'V-22'
-export type DrawingGroup = 'Sections' | 'Atlas in 3D' | 'Details' | 'Diagrams' | 'Disease lens' | 'Species' | 'Time' | 'Learning'
+export type DrawingId = 'V-01' | 'V-02' | 'V-03' | 'V-04' | 'V-05' | 'V-06' | 'V-07' | 'V-08' | 'V-09' | 'V-10' | 'V-11' | 'V-12' | 'V-13' | 'V-14' | 'V-15' | 'V-17' | 'V-18' | 'V-19' | 'V-20' | 'V-21' | 'V-22' | 'X-01'
+export type DrawingGroup = 'Sections' | 'Atlas in 3D' | 'Details' | 'Diagrams' | 'Disease lens' | 'Species' | 'Time' | 'Learning' | 'Experiments'
 export interface Drawing {
   id: DrawingId
   name: string
@@ -40,10 +40,20 @@ export const DRAWINGS: Drawing[] = [
   { id: 'V-20', name: 'The cortex from embryo to adult', group: 'Time', about: 'The developing mouse cortex’s cell classes, one bar per mouse from embryonic day 11.5 to adult', datasets: ['dev-mouse-vis-cortex'] },
   { id: 'V-17', name: 'Learning path', group: 'Learning', about: 'A guided route through the drawings', datasets: [] },
 ]
-export const GROUP_ORDER: DrawingGroup[] = ['Sections', 'Atlas in 3D', 'Details', 'Diagrams', 'Disease lens', 'Species', 'Time', 'Learning']
-export const drawingById = (id: string): Drawing | undefined => DRAWINGS.find(d => d.id === id)
+/**
+ * New ways to meet the brain, at the end of the picker and apart from the set:
+ * the help list and the [ and ] keys leave them out.
+ */
+export const EXPERIMENTS: Drawing[] = [
+  { id: 'X-01', name: 'Find the striatum by ear', group: 'Experiments', about: 'Lower a needle through hidden tissue, and listen to the cells it passes', datasets: ['zhuang-abca-1', 'zhuang-abca-1-ccf', 'wmb-taxonomy', 'allen-ccf-2020'] },
+]
+export const ALL_DRAWINGS: Drawing[] = [...DRAWINGS, ...EXPERIMENTS]
+export const GROUP_ORDER: DrawingGroup[] = ['Sections', 'Atlas in 3D', 'Details', 'Diagrams', 'Disease lens', 'Species', 'Time', 'Learning', 'Experiments']
+export const drawingById = (id: string): Drawing | undefined => ALL_DRAWINGS.find(d => d.id === id)
 /** The drawing after (or before) this one, in index order, wrapping around. */
 export function stepDrawing(id: DrawingId, d: number): DrawingId {
   const i = DRAWINGS.findIndex(x => x.id === id)
+  // From an experiment, the set starts at its first drawing, or its last.
+  if (i < 0) return DRAWINGS[d > 0 ? 0 : DRAWINGS.length - 1]!.id
   return DRAWINGS[(i + d + DRAWINGS.length) % DRAWINGS.length]!.id
 }

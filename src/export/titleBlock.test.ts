@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DRAWINGS } from '../views/drawings'
+import { ALL_DRAWINGS } from '../views/drawings'
 import { drawTitleBlockPNG } from './png'
 import { datasetRows, SHEET, titleBlockSVG } from './sheet'
 
@@ -33,7 +33,7 @@ const formats: Record<string, (rows: [string, string][]) => Line[]> = {
 // The longest method line: on its own sheet, the Parkinson's lens, and on the sheet with the most datasets as a worst case.
 const METHOD = 'The classic rate model, simplified, beside nigra samples after quality control, mapped to the whole human brain taxonomy by MapMyCells and counted per sample by scripts/build-disease.mjs (built 2026-11-20). Kamath T, et al. Nat Neurosci 25, 588–595 (2022), doi:10.1038/s41593-022-01061-1.'
 const rowsOf = (id: string): [string, string][] => {
-  const d = DRAWINGS.find(x => x.id === id)!
+  const d = ALL_DRAWINGS.find(x => x.id === id)!
   return [['Project', 'Brain Atlas Studio'], ['Drawing', `${d.id} ${d.name}`], ['Scale', 'Not to scale (a diagram)'], ['Date', '2026-12-27'], ...datasetRows(d.datasets), ['Method', id === 'V-12' || id === 'V-21' ? METHOD : 'Drawn from the data above.']]
 }
 
@@ -54,7 +54,7 @@ function check(rows: [string, string][], lines: Line[]) {
 }
 
 describe.each(Object.keys(formats))('the title block in the %s', name => {
-  it.each(DRAWINGS.filter(d => d.datasets.length).map(d => d.id))('keeps every license and credit of %s whole and on the sheet', id => {
+  it.each(ALL_DRAWINGS.filter(d => d.datasets.length).map(d => d.id))('keeps every license and credit of %s whole and on the sheet', id => {
     const rows = rowsOf(id)
     check(rows, formats[name]!(rows))
   })
