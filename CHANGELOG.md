@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 2026-12-29
+
+**New: find the striatum by ear (an experiment)**
+
+- Open X-01, the last entry in the drawing picker. The tissue of a mouse section is hidden. Hold a button to lower a needle, and every cell it passes makes a sound; stop when you hear many D1 and D2 notes. The tissue then appears with a track log at the same scale, which you can export as a sheet. "Show marks" lets you do it without sound. The sounds stand for cell types and are not recordings.
+
+**Fixed**
+
+- Four species (V-21) and the gene lens (V-22) are large enough to see on a phone. Before, the sections could shrink to specks beside a scale bar of "10 µm".
+- Notes, keys and scale bars no longer run over each other or over the edge in V-03, V-05, V-06, V-07, V-09, V-10, V-12, V-13 and V-15, from phones to desktops. Names sit in the middle of their boxes (V-11, V-12) and rows (V-15).
+- On exported sheets of V-03, V-21 and others, the "Scale 10 : 1" line no longer prints over a note.
+- Back closes an open dialog and keeps the drawing. Before, it changed the drawing behind the dialog.
+- On a touch screen, a swipe up or down on V-03, V-05 and V-07 scrolls the page. Drag sideways to turn the model.
+- Buttons, menus and sliders are at least 44 px tall on touch screens, and no drawing is wider than a 320 px screen.
+- The app no longer goes blank when its window shrinks to nothing while a 3D drawing opens.
+- Sections without striatum say so in the taxonomy schedule, and the cell mix no longer gives them a share of 0.0 %. The scale ladder and key plan no longer describe a section line that is not there.
+- When the connection is lost, the app says so in plain words and asks you to try again.
+
 ## 1.0.2 2026-12-27
 
 - **Every credit is whole on the sheet.** The longest data credits ran out of the title block and off the paper on the Parkinson's lens (V-12) and the Alzheimer's lens (V-18), in the SVG and the PNG, so part of the credit their licenses ask for was missing in print. A credit too long for one readable line now takes two, and the rows after it move down. V-12's method line ran over in the PNG too, and is whole now.

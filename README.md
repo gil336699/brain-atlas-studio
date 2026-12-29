@@ -1,6 +1,6 @@
 # Brain Atlas Studio
 
-Brain Atlas Studio is a browser app that documents the brain the way an architect documents a building: as a set of drawings. Its sections show human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels. Its 3D drawings show the mouse basal ganglia as an exploded axonometric, a plan with elevations, a see-through view and a key plan, built in your browser from the Allen mouse brain atlas and drawn as technical line drawings with pastel local colour. Its 21 drawings run from the whole brain to single neurons, compare human, macaque, marmoset and mouse at one scale, and follow the striatum through Parkinson's, Alzheimer's, old age and development, with a gene lens for the dopamine receptors. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas, and every drawing and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
+Brain Atlas Studio is a browser app that documents the brain the way an architect documents a building: as a set of drawings. Its sections show human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels. Its 3D drawings show the mouse basal ganglia as an exploded axonometric, a plan with elevations, a see-through view and a key plan, built in your browser from the Allen mouse brain atlas and drawn as technical line drawings with pastel local colour. Its 21 drawings run from the whole brain to single neurons, compare human, macaque, marmoset and mouse at one scale, and follow the striatum through Parkinson's, Alzheimer's, old age and development, with a gene lens for the dopamine receptors. An experiment hides the tissue and lets you find the striatum by ear. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas, and every drawing and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
 
 **Use it online:** https://gil336699.github.io/brain-atlas-studio/
 
@@ -31,7 +31,7 @@ On a window under about 640 px wide the panes stack, human above mouse, and the 
 
 ## Help in the app
 
-Every control describes itself, with its shortcut, when you hover over it or Tab to it. A three-step quick start greets first visits, and **?** lists every shortcut and explains how to read the drawing: the stipple, the canonical groups, the mouse position and the scores. **Credits** lists each dataset with its license, release, credit, citation and source page, says what the data is, and can clear the downloaded sections from the browser.
+The browser's Back closes an open dialog. Every control describes itself, with its shortcut, when you hover over it or Tab to it. A three-step quick start greets first visits, and **?** lists every shortcut and explains how to read the drawing: the stipple, the canonical groups, the mouse position and the scores. **Credits** lists each dataset with its license, release, credit, citation and source page, says what the data is, and can clear the downloaded sections from the browser.
 
 ## Workflow
 
@@ -40,6 +40,16 @@ Every control describes itself, with its shortcut, when you hover over it or Tab
 3. **Pick a human plane.** Each plane is one level within a 4 mm slab of one donor's right hemisphere. The list shows each plane's cells and download size.
 4. **See it in 3D.** The key plan (V-03) marks where the mouse section sits in the brain; drag along the brain to pick another section. The exploded axonometric (V-05) takes the basal ganglia apart, numbered, with each part's volume measured from the model; slide **Take apart** to put them back. The plan and elevations (V-06) show the brain and striatum in third-angle projection, with the striatum's hidden lines dashed. The see-through view (V-07) shows every part inside the brain. Drag V-05 and V-07 to turn them, and switch between **Shaded** and **Line art**.
 5. **Export a sheet.** Press **E**, pick SVG or PNG, and download. The sheet carries the drawing, its key, scale bars at a standard magnification, and a title block with every license and credit.
+
+### Experiment: find the striatum by ear
+
+Open **X-01**, the last entry in the drawing picker, under Experiments. The **[** and **]** keys leave it out. In deep brain stimulation surgery, many teams listen to an electrode to help find their target; this borrows the idea, with made-up sounds.
+
+1. **Hear the four sounds.** A low note for canonical D1 spiny neurons, a higher one for D2, a knock for any other neuron and a faint tick for any other cell. On a phone, this tap also turns the sound on.
+2. **Hold to lower the needle** (or hold Space with the button focused; one tap is 0.1 mm). Every cell within 20 µm of the path sounds as the tip passes it.
+3. **Stop when you hear many D1 and D2 notes.** The tissue appears, with a track log beside it at the same scale: each cell passed, where the path runs through the striatum, and where you stopped. Export saves it as an A3 sheet.
+
+Without sound, turn on **Show marks**. Drag across the section, or use the slider, to enter somewhere else. Escape or Back leaves. The sounds stand for cell types and are not recordings: in life the striatum is a rather quiet place for an electrode.
 
 ### Working with Illustrator
 
@@ -72,6 +82,7 @@ The SVG is an A3 landscape sheet at real millimetres. Each element is a named gr
 | Gene lens | V-22 | Where DRD1 and DRD2 are switched on (about five or more transcripts) in one macaque plane through the striatum, side by side at one scale |
 | Matching cell types across species | V-15 | The 61 groups of the basal ganglia cross-species taxonomy as a schedule, with each group's share of the cells sampled in human, macaque and marmoset |
 | Learning path | V-17 | A guided route through the drawings |
+| Find the striatum by ear (an experiment) | X-01 | One mouse section with its tissue hidden: lower a needle, listen to the cells it passes, and get a track log at the section's scale |
 
 ### Data
 
@@ -118,9 +129,10 @@ Each license was checked against the dataset's own page in the Allen Brain Cell 
 | Credits | Datasets, licenses, credits, citations and sources; clear the downloaded data |
 | Shaded, Line art (V-05, V-07) | Pastel local colour with soft shade, or lines only with hidden lines removed |
 | Take apart (V-05) | Slide to take the parts apart or put them back |
-| Drag (V-05, V-07) | Turn the model; Reset view returns to the starting angle |
+| Drag (V-05, V-07) | Turn the model; Reset view returns to the starting angle. On a touch screen, drag sideways to turn it; a swipe up or down scrolls the page |
 | Drag along the brain (V-03) | Pick the mouse section at that position |
 | License badges | Each opens the credits |
+| Hold to lower, Stop, Entry point, Show marks (X-01) | Lower the needle, stop and see the tissue, choose where to enter, and draw a mark for every cell passed |
 
 ## Keyboard shortcuts
 
@@ -132,7 +144,7 @@ Each license was checked against the dataset's own page in the Allen Brain Cell 
 | E | Export sheet |
 | C | Data and credits |
 | ? | Help |
-| Esc | Close a dialog |
+| Esc | Close a dialog, or leave the experiment |
 
 ## How it works
 
@@ -172,7 +184,8 @@ The limits of this approach, honestly: the mouse region lines are as good as the
 - V-21's human plane is about 111 MB, read once and kept in the browser; its first opening takes about 25 s.
 - V-22 counts a cell as expressing a gene with about five or more transcripts; single transcripts are mostly assigned from neighbouring cells.
 - V-15's three primates were each sampled from their own dissections, so its dots compare which types each has, not exact shares. Mouse is not in that taxonomy.
-- Not yet checked: Safari and Firefox, real touch devices, a screen reader in person, and opening the SVG in Illustrator.
+- X-01's edges of the striatum come from the cells' atlas regions in steps of 0.1 mm, so they are approximate. The 18 sections with no atlas registration have no striatum to find.
+- Checked in Chrome, in Safari's engine and in Safari on a simulated iPhone. Not yet checked: Firefox, a real phone or tablet, and a screen reader in person.
 
 ## Development
 
@@ -199,6 +212,7 @@ npm run time      # rebuild public/time-summary.json (streams about 200 MB, 1 to
 | `src/viewsSpecies/` | Matching cell types across species, built as geometry |
 | `src/viewsTime/` | The striatum in old age and the cortex from embryo to adult, built as geometry |
 | `src/draw/` | Drawing tokens, the section drawing, the key, the stage layout and small chart helpers |
+| `src/probe/` | The experiment X-01: the needle's path, its sounds and its drawing (loaded only when opened) |
 | `src/export/` | The A3 sheets as SVG and PNG, for sections and 3D drawings |
 | `src/worker/` | The data worker and its messages |
 | `src/components/` | The stage, dialogs, badges and tooltips |
