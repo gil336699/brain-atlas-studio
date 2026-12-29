@@ -52,6 +52,8 @@ export function Stage({ view, human, mouse, humanLoad, mouseLoad, focus, onCredi
     const el = wrap.current!
     const ro = new ResizeObserver(entries => {
       for (const e of entries) {
+        // A hidden or collapsing window measures 0: keep the last real size.
+        if (e.contentRect.width < 1) continue
         const m = (e.target as HTMLElement).dataset.measure, h = Math.round(e.contentRect.height)
         if (e.target === el) setSize({ w: Math.round(e.contentRect.width), h })
         else if (m === 'key') setKeyH(h)

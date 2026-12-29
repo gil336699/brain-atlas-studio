@@ -51,7 +51,7 @@ a { color: var(--link); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.app { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; height: 100%; }
 
 /* Floating glass bar: the only glass layer. */
 .topbar { margin: 10px 12px 0; padding: 8px 10px; border-radius: var(--r-panel); background: var(--glass);
@@ -97,7 +97,7 @@ a { color: var(--link); }
 .btn.icon { width: 28px; padding: 0; display: inline-grid; place-items: center; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 input[type=range] { accent-color: var(--accent); width: clamp(90px, 14vw, 200px); min-height: 28px; }
-select { min-height: 28px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--fill); padding: 0 10px; font-size: var(--step--1); max-width: 240px; }
+select { min-height: 28px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--fill); padding: 0 10px; font-size: var(--step--1); max-width: 260px; }
 .count { font-size: var(--step--1); font-variant-numeric: tabular-nums; min-width: 8ch; text-align: right; white-space: nowrap; }
 /* Phones: every group takes the full width; labels sit above their controls. */
 @media (max-width: 440px) {
@@ -109,7 +109,19 @@ select { min-height: 28px; border-radius: var(--r-ctl); border: 1px solid var(--
   .group select { flex: 1 1 0; min-width: 0; max-width: none; }
   .seg label { flex: 1 1 0; justify-content: center; padding: 0 6px; }
 }
-@media (max-width: 640px) { .app { height: auto; min-height: 100%; } }
+@media (max-width: 640px) {
+  .app { height: auto; min-height: 100%; }
+  /* The license badge sits beside the heading's first line only, so the text under it takes the full width. */
+  .pane-head { display: block; }
+  .pane-head .badge-wrap { position: absolute; top: 0; right: 0; }
+  .pane-head .pane-title { padding-right: 152px; min-height: 28px; }
+}
+/* Fingers need more room than a mouse: 44 px targets on touch screens. */
+@media (pointer: coarse) {
+  .btn, .picker-btn, .seg label, select, input[type=range] { min-height: 44px; }
+  select { height: 44px; }
+  .btn.icon { width: 44px; }
+}
 
 /* Stage: the drawing fills the window; panes are white sheets. */
 /* Short windows scroll rather than squeeze the drawing below 420 px. */
@@ -156,6 +168,7 @@ button.lic::after { content: ""; position: absolute; inset: -4px -2px; }
   .titleblock > div:first-child { border-top: 0; }
   .brand { margin-right: 0; width: 100%; }
 }
+@media (max-width: 440px) { .tb-item { white-space: normal; } }
 
 /* Dialogs */
 .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.32); display: grid; place-items: center; z-index: 50; padding: 16px; }

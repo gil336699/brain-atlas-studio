@@ -29,6 +29,7 @@ function Schedule({ d, caption }: { d: SectionData; caption: string }) {
         {rows.map(r => (
           <tr key={r.subclass}><td><Mark g={r.mark} /></td><td>{r.subclass}</td><td>{r.group}</td><td className="num">{r.count.toLocaleString('en-US')}</td><td className="num">{(r.share * 100).toFixed(1)} %</td></tr>
         ))}
+        {total === 0 && <tr className="rest"><td /><td colSpan={4}>No striatum in this {d.species === 'human' ? 'plane' : 'section'}.</td></tr>}
         {rest.types > 0 && <tr className="rest"><td /><td colSpan={2}>{rest.types} more types, each under 0.3 %</td><td className="num">{rest.count.toLocaleString('en-US')}</td><td className="num">{(rest.share * 100).toFixed(1)} %</td></tr>}
       </tbody>
     </table>

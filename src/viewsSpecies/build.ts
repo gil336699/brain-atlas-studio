@@ -41,6 +41,7 @@ export function buildMatching(x: CrossSpecies, W: number, H: number): Built3D {
   // Group names shrink to fit their column on narrow frames, never running into the first species column.
   const longest = Math.max(...groups.map(g => g.group.length))
   const size = Math.max(8.5, Math.min(rowH >= 15 ? 11 : 10, (nameW - 6) / (longest * 0.56)))
+  let rowsEnd = 0
   for (let k = 0; k < blocks; k++) {
     const bx = 12 + k * (blockW + 28)
     let y = top + 10
@@ -56,7 +57,7 @@ export function buildMatching(x: CrossSpecies, W: number, H: number): Built3D {
       if (g.cls !== lastClass && i > k * perBlock) b.strokes.push({ pts: [[bx, y, bx + blockW, y]], pen: 0, color: RULE, layer: 'schedule-rules' })
       lastClass = g.cls
       const spiny = isSpiny(g.subclass)
-      b.texts.push({ text: g.group, x: bx, y: cy + size * 0.36, size, weight: spiny ? 600 : 400 })
+      b.texts.push({ text: g.group, x: bx, y: cy, size, weight: spiny ? 600 : 400 })
       PRIMATES.forEach((p, j) => {
         const s = shares[i]![j]!, cx = bx + nameW + colW * (j + 0.5)
         const r = dotRadius(s, maxShare, rMax)
@@ -66,10 +67,12 @@ export function buildMatching(x: CrossSpecies, W: number, H: number): Built3D {
       y += rowH
     }
     b.strokes.push({ pts: [[bx, y, bx + blockW, y]], pen: 1, color: INK, layer: 'schedule-rules' })
+    rowsEnd = Math.max(rowsEnd, y)
   }
   // Key: dot areas for round shares, and what a dash means.
-  const ky = H - keyH + 18
   const keyHead = wrap('Dot area is the group’s share of that species’ cells in these groups:', Math.max(30, Math.floor((W - 24) / 6.2)))
+  // At the foot of the frame, or under the last row where the schedule is taller than the frame.
+  const ky = Math.max(H - keyH + 18, rowsEnd + 18 + (keyHead.length - 1) * 14)
   keyHead.forEach((l, i) => b.texts.push({ text: l, x: 12, y: ky - (keyHead.length - 1 - i) * 14, size: 11, color: INK }))
   // Key items flow left to right and wrap to a second row on narrow frames.
   let kx = 12, kRow = 0
@@ -97,6 +100,9 @@ export const LINEUP: AnySpecies[] = ['human', 'macaque', 'marmoset', 'mouse']
 const SPECIES_NAME: Record<AnySpecies, string> = { human: 'Human', macaque: 'Macaque', marmoset: 'Marmoset', mouse: 'Mouse' }
 /** Cells drawn per section at most: every section is thinned by its own even stride, so density reads true within each. */
 export const MAX_DOTS = 6000
+
+/** On a narrow frame, the widest section fills at least this share of the width. */
+export const MIN_FILL = 0.7
 
 /** Width of the striatum in a section, mm: the span of its striatal cells. */
 export function striatumWidth(d: SectionData): number {
@@ -129,7 +135,8 @@ export function buildFourSpecies(secs: Partial<Record<AnySpecies, SectionData | 
   const fitRow = (extra: number) => Math.min((W - 24 - gap * (ds.length - 1) - extra) / dims.reduce((a, q) => a + q.w, 0), (H - head - foot - 40) / Math.max(...dims.map(q => q.h)))
   let s = o.scale ? o.scale * 1000 : wide
     ? fitRow(0)
-    : Math.min((W - 24) / Math.max(...dims.map(q => q.w)), (H - foot - ds.length * (head + 16)) / dims.reduce((a, q) => a + q.h, 0))
+    // Never under 70 % of the width: a short frame grows instead (its content runs past the bottom), so the sections never shrink to specks.
+    : Math.max(MIN_FILL * (W - 24) / Math.max(...dims.map(q => q.w)), Math.min((W - 24) / Math.max(...dims.map(q => q.w)), (H - foot - ds.length * (head + 16)) / dims.reduce((a, q) => a + q.h, 0)))
   // Refit until the scale settles: shrinking the panes can make more of them as wide as their titles.
   if (wide && !o.scale) for (let it = 0; it < 8; it++) { const next = fitRow(dims.reduce((a, q, k) => a + Math.max(0, titleW[k]! - q.w * s), 0)); if (Math.abs(next - s) < 1e-6) break; s = next }
   let x = 12, y = head

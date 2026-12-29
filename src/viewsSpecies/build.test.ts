@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseCrossSpecies } from '../data/crossSpecies'
+import { parseCrossSpecies, type CrossSpecies } from '../data/crossSpecies'
+import type { AnySpecies, SectionData } from '../data/types'
+import { collisions } from '../draw/collisions.testkit'
+import { buildGeneLens } from '../viewsGene/build'
 import { buildFourSpecies, buildMatching, dotRadius, striatumWidth } from './build'
 
 // The three taxonomy files, cut down: two human clusters and one macaque cluster
@@ -63,5 +66,34 @@ describe('four species at one scale', () => {
     const top = (sp: string) => b.strokes.find(s => s.layer === `${sp}-section-lines`)!.pts[0]!
     expect(top('human')[0]).toBeCloseTo(top('mouse')[0]!, 6)
     expect(top('mouse')[1]!).toBeGreaterThan(Math.max(...top('human').filter((_, i) => i % 2 === 1)))
+  })
+})
+
+describe('drawings on narrow frames (QA of 2026-12-29)', () => {
+  const sec = (species: AnySpecies, w: number, h: number): SectionData => ({
+    species: species as SectionData['species'], label: species, title: 'Plane', n: 2, x: Float32Array.from([0, w]), y: Float32Array.from([0, h]), group: new Uint8Array(2), conf: new Uint8Array(2).fill(90),
+    subclassIndex: new Uint16Array(2), subclasses: ['a'], bbox: [0, 0, w, h], lines: [], tags: [], midline: null, composition: [], striatal: Uint8Array.from([1, 1]), datasets: [], bytes: 0, fromCache: false, ms: 0,
+    genes: { names: ['DRD1', 'DRD2'], values: [Float32Array.from([3, 3]), Float32Array.from([3, 3])] },
+  } as unknown as SectionData)
+  it('keeps the four species large enough to see, and runs past the frame instead of shrinking', () => {
+    const four = { human: sec('human', 24, 30), macaque: sec('macaque', 14, 16), marmoset: sec('marmoset', 6, 8), mouse: sec('mouse', 5, 5) }
+    for (const H of [300, 500, 700]) {
+      const b = buildFourSpecies(four, 364, H)
+      expect(24 * b.scales[0]!.pxPerUm * 1000).toBeGreaterThanOrEqual(0.7 * 340 - 0.01)
+      expect(collisions(b)).toEqual([])
+    }
+  })
+  it('keeps the gene lens large enough to see', () => {
+    const b = buildGeneLens(sec('macaque', 14, 16), ['DRD1', 'DRD2'], 'Macaque', 294, 380)
+    expect(14 * b.scales[0]!.pxPerUm * 1000).toBeGreaterThanOrEqual(0.7 * 270 - 0.01)
+  })
+  it('puts the schedule’s key under its last row when the schedule is taller than the frame, and centres names on their rows', () => {
+    const groups = Array.from({ length: 61 }, (_, i) => ({ group: `Type ${i}`, subclass: 's', cls: 'c', counts: { Human: 5, Macaque: 5, Marmoset: 5 } }))
+    const b = buildMatching({ groups, totals: { Human: 305, Macaque: 305, Marmoset: 305 } } as unknown as CrossSpecies, 366, 500)
+    const last = b.texts.find(t => t.text === 'Type 60')!, key = b.texts.find(t => t.text.startsWith('Dot area'))!
+    expect(key.y).toBeGreaterThan(last.y + 14)
+    expect(collisions(b)).toEqual([])
+    // TextItem.y is the middle of the text: the same as the middle of the row's dots.
+    expect(b.dots!.some(d => d.y === last.y)).toBe(true)
   })
 })

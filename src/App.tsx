@@ -85,7 +85,7 @@ export default function App() {
   const [prog, setProg] = useState<Record<Species, { label: string; loaded: number; total: number; stage: string } | null>>({ mouse: null, human: null })
   const [errs, setErrs] = useState<Record<Species, { label: string; message: string } | null>>({ mouse: null, human: null })
   const [bytes, setBytes] = useState(0)
-  const [dialog, setDialog] = useState<'credits' | 'export' | 'help' | null>(() => (storage.get('bas.quickstart') ? null : 'help'))
+  const [dialog, setDialogNow] = useState<'credits' | 'export' | 'help' | null>(() => (storage.get('bas.quickstart') ? null : 'help'))
   const [retry, setRetry] = useState({ mouse: 0, human: 0 })
   // The atlas surfaces load the first time a 3D drawing opens, then stay.
   const [want3d, setWant3d] = useState(() => needs3d(fromHash()))
@@ -148,6 +148,14 @@ export default function App() {
       .catch(err => setIndexError(err instanceof Error ? err.message : String(err)))
   }, [])
 
+  // An open dialog is one step in the history, so Back closes it and the drawing stays.
+  const setDialog = useCallback((d: 'credits' | 'export' | 'help') => {
+    if (!history.state?.dialog) history.pushState({ dialog: true }, '', location.href)
+    setDialogNow(d)
+  }, [])
+  // A reload with a dialog open comes back without it: its step in the history is an ordinary one then.
+  useEffect(() => { if (history.state?.dialog) history.replaceState(null, '', location.href) }, [])
+
   // The address holds the drawing (#V-05), so a link opens it; back and forward work.
   const pick = useCallback((id: DrawingId) => {
     setDrawing(id)
@@ -160,6 +168,7 @@ export default function App() {
   useEffect(() => {
     const onHash = () => {
       const id = fromHash()
+      setDialogNow(null)
       setDrawing(id)
       if (needs3d(id)) setWant3d(true)
       if (needsNeurons(id)) setWantNeurons(true)
@@ -317,11 +326,11 @@ export default function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [dialog, step, pick, drawing, usesMouse])
+  }, [dialog, step, pick, drawing, usesMouse, setDialog])
 
   const d = drawingById(drawing)!
   const sections = useMemo(() => index?.mouse.sections ?? [], [index])
-  const closeDialog = useCallback(() => { if (dialog === 'help') storage.set('bas.quickstart', '1'); setDialog(null) }, [dialog])
+  const closeDialog = useCallback(() => { if (dialog === 'help') storage.set('bas.quickstart', '1'); setDialogNow(null); if (history.state?.dialog) history.back() }, [dialog])
   // The atlas position (µm) of the section on show, not the one asked for, so the
   // key plan never marks one section while drawing another.
   const shownEntry = mouse ? index?.mouse.sections.find(e => e.label === mouse.label) : undefined
@@ -484,7 +493,7 @@ export default function App() {
         <div><span className="tb-k">Scale</span>{scaleText}</div>
         <div>
           <span className="tb-k">Data and license</span>
-          {!d.datasets.length && <div className="tb-credit">No data: a diagram of the textbook model.</div>}
+          {!d.datasets.length && <div className="tb-credit">{drawing === 'V-17' ? 'No data of its own.' : 'No data: a diagram of the textbook model.'}</div>}
           <div className="tb-badges">{d.datasets.map(id => (
             <span key={id} className="tb-item"><LicenseBadge kind={DATASETS[id].license} tip={`${DATASETS[id].title}. ${DATASETS[id].licenseNote}`} onClick={() => setDialog('credits')} /> {DATASETS[id].short}</span>
           ))}</div>

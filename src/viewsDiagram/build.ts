@@ -66,7 +66,7 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
     const sh: Shape = { pts: [x0, y0, x1, y0, x1, y1, x0, y1], fill: lost ? '#F2F2F4' : n.focus ? '#F7DEDC' : PAPER, stroke: lost ? '#A1A1A6' : INK, pen: 2, dash: lost ? [5, 3] : undefined, layer: `box-${k}` }
     b.shapes!.push(sh)
     const [tx, ty] = P(n.x, n.y)
-    b.texts.push({ text: small && n.short ? n.short : n.label, x: tx, y: ty + fs(14) * 0.35, size: fs(14), weight: 600, align: 'center', color: lost ? '#8E8E93' : INK })
+    b.texts.push({ text: small && n.short ? n.short : n.label, x: tx, y: ty, size: fs(14), weight: 600, align: 'center', color: lost ? '#8E8E93' : INK })
   }
   const line = (pts: [number, number][], layer: Connection | 'key', kind: 'exc' | 'inh', w: number, color: string, dash?: number[], key = '') => {
     const px = pts.map(([x, y]) => P(x, y))
@@ -90,7 +90,8 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
   line([[260, 60], [225, 112]], 'cortex-d1', k['cortex-d1'], 2, INK)
   line([[400, 60], [435, 112]], 'cortex-d2', k['cortex-d2'], 2, INK)
   line([[480, 40], [560, 40], [560, 296], [517, 296]], 'hyperdirect', k.hyperdirect, 1, INK)
-  note(566, 168, 'Hyperdirect', SUB)
+  // Left of its line, over the D2 box: right of it, the name would run into the line back to the cortex on smaller frames.
+  note(552, 80, 'Hyperdirect', SUB, 400, 'right')
   // Direct path: D1 cells inhibit the output nuclei.
   line([[200, 152], [200, 274]], 'direct-path', k['direct-path'], pd ? 1 : 2, pd ? changed : INK, pd ? [3, 2] : undefined)
   note(208, 214, pd ? 'Direct: weaker' : 'Direct path', pd ? changed : INK, pd ? 600 : 400)
@@ -110,7 +111,7 @@ export function buildCircuit(mode: CircuitMode, W: number, H: number): Built3D {
   line([[80, 196], [138, 150]], 'dopamine-d1', k['dopamine-d1'], dw, dopa, dd)
   line([[50, 196], [50, 94], [460, 94], [460, 112]], 'dopamine-d2', k['dopamine-d2'], dw, dopa, dd)
   note(14, 252, pd ? 'Dopamine cells lost' : 'Dopamine', pd ? changed : ACCENT, 600)
-  if (!pd) { note(30, 150, 'excites D1 cells', ACCENT); note(282, 80, 'damps D2 cells', ACCENT) }
+  if (!pd) { note(118, 172, 'excites', ACCENT); note(118, 172 + 15 / s, 'D1 cells', ACCENT); note(282, 80, 'damps D2 cells', ACCENT) }
   for (const key of Object.keys(nodes)) box(key)
   // Key, mode and credit in px under the diagram.
   const ky = oy + VD * s + 18
@@ -182,15 +183,20 @@ export function buildCellMix(sec: { human: SectionData | null; mouse: SectionDat
   const keyItems = UNIT_ORDER.map(g => ({ g, name: g === 'other' ? 'Other or unassigned' : GROUPS[GROUP_INDEX[g]]!.short }))
   let keyRows = 1, lx = 24
   for (const it of keyItems) { const w = it.name.length * 6.6 + 40; if (lx + w > W - 12) { keyRows++; lx = 24 } lx += w }
-  const ecc = sets.map(([, d]) => `${d!.species} ${(eccentricShare(d!) * 100).toFixed(1)} %`).join(', ')
+  // Only sections that hold striatum: a section with none has no share to give.
+  const withStr = sets.filter(([, d]) => d!.composition.some(v => v > 0))
+  const ecc = withStr.map(([, d]) => `${d!.species} ${(eccentricShare(d!) * 100).toFixed(1)} %`).join(', ')
   const notes = [
-    `Eccentric spiny neurons (${ecc} of striatal cells) are counted with other neurons, not with D1 or D2.`,
+    `Eccentric spiny neurons${ecc ? ` (${ecc} of striatal cells)` : ''} are counted with other neurons, not with D1 or D2.`,
     'Shares of the typed cells in one section, so compare the direction, not exact percentages. The human outline is hand-drawn and takes in fibre bundles; the mouse release kept only confidently typed cells; the gene panels (about 300 and 1,122 genes) and the mapping differ.',
   ].flatMap(t => wrap(t, charsIn(W - 36)))
   const bottom = keyRows * 20 + 12 + notes.length * 15 + 8
   const perChart = wide ? 1 : sets.length
-  const head = 74, stackGap = 112
-  const c = Math.max(6, Math.min(22, ((wide ? W / 2 : W) - 80) / 11.4, (H - bottom - head - (perChart - 1) * stackGap) / (perChart * 11.4)))
+  // Under each chart: its two lines of shares, then clear space before the key.
+  const UNDER_CHART = 56
+  const head = 74, stackGap = 124
+  let chartsEnd = head
+  const c = Math.max(6, Math.min(22, ((wide ? W / 2 : W) - 80) / 11.4, (H - bottom - head - UNDER_CHART - (perChart - 1) * stackGap) / (perChart * 11.8)))
   const gap = 2, block = c * 10 + gap * 9
   const alt: string[] = []
   sets.forEach(([label, d], k) => {
@@ -200,7 +206,8 @@ export function buildCellMix(sec: { human: SectionData | null; mouse: SectionDat
     b.texts.push({ text: label, x: bx, y: by - 52, size: 13, weight: 600 })
     const tl = wrap(d!.title, charsIn((wide ? W / 2 : W) - 36, 11.5))
     b.texts.push({ text: tl[0]!, x: bx, y: by - 34, size: 11.5, color: SUB })
-    if (tl[1]) b.texts.push({ text: tl.slice(1).join(' '), x: bx, y: by - 21, size: 10.5, color: SUB })
+    // A title on two lines moves up, so it never runs into the count under it.
+    if (tl[1]) { b.texts.forEach(t => { if (t.x === bx && (t.y === by - 52 || t.y === by - 34)) t.y -= 13 }); b.texts.push({ text: tl.slice(1).join(' '), x: bx, y: by - 34, size: 11.5, color: SUB }) }
     if (!total) {
       b.texts.push({ text: `No striatum in this ${d!.species === 'human' ? 'plane' : 'section'}.`, x: bx, y: by - 16, size: 11.5, color: SUB })
       alt.push(`${label}: no striatum in this section.`)
@@ -212,11 +219,12 @@ export function buildCellMix(sec: { human: SectionData | null; mouse: SectionDat
     const neurons = units[0]! + units[1]! + units[2]!
     b.texts.push({ text: `Neurons ${neurons} %, glia and other cells ${100 - neurons} %`, x: bx, y: by + block + 18, size: 12, weight: 600 })
     b.texts.push({ text: `Canonical spiny neurons ${units[0]! + units[1]!} % (D1 ${units[0]}, D2 ${units[1]})`, x: bx, y: by + block + 36, size: W < 360 ? 11 : 12, color: SUB })
+    chartsEnd = Math.max(chartsEnd, by + block + 36)
     alt.push(`${label}, ${total} cells: ${UNIT_ORDER.map((_, gi) => `${keyItems[gi]!.name} ${units[gi]} %`).join(', ')}.`)
   })
   // Key, in rows, then the notes.
   lx = 24
-  let ly = H - bottom + 14
+  let ly = Math.max(H - bottom + 14, chartsEnd + 26)
   for (const it of keyItems) {
     const w = it.name.length * 6.6 + 40
     if (lx + w > W - 12) { lx = 24; ly += 20 }
@@ -275,6 +283,7 @@ export function buildScheduleSheet(sec: { human: SectionData | null; mouse: Sect
       b.texts.push({ text: `${(r.share * 100).toFixed(1)} %`, x: cols[3]!, y, size: 11, align: 'right' })
       b.strokes.push({ pts: [[x, y + step / 2 - 2, x + colW, y + step / 2 - 2]], pen: 0, color: '#D2D2D7', layer: `${d!.species}-schedule-rules` })
     }
+    if (!total) b.texts.push({ text: `No striatum in this ${d!.species === 'human' ? 'plane' : 'section'}.`, x: cols[0]!, y: y + step, size: 11, color: SUB })
     if (rest.types) {
       y += step
       b.texts.push({ text: `${rest.types} more types, each under 0.3 %`, x: cols[0]!, y, size: 11, color: SUB })

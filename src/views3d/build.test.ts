@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { LabelVolume } from '../data/volume'
 import { structureMesh, type Mesh } from '../geom/surface'
+import { collisions } from '../draw/collisions.testkit'
 import { DATASETS } from '../data/licenses'
 import { MAGS } from '../export/sheet'
-import { sheet3DLayout, sheet3DSVG, titleRows3D } from '../export/sheet3d'
+import { PX_PER_MM_3D, scaleNote, sheet3DLayout, sheet3DSVG, titleRows3D } from '../export/sheet3d'
 import { buildExploded, buildKeyPlan, buildOrtho, buildSeeThrough, type Options3D } from './build'
 import { DEFAULT_VIEWS, keyPlanAreas } from './layout'
 
@@ -86,6 +87,44 @@ describe('3D drawings', () => {
       for (const layer of ['heading', 'title-block', 'scale-bar', 'magnification']) expect(svg, `${id} ${layer}`).toContain(`id="${layer}"`)
       expect(svg).toContain('2026-11-20')
       expect(svg.split('<g ').length).toBe(svg.split('</g>').length)
+    }
+  })
+})
+
+describe('clear text at every size (QA of 2026-12-29)', () => {
+  const frames: [number, number][] = [[1414, 560], [998, 400], [818, 340], [742, 650], [364, 560], [294, 520]]
+  it('keeps the key plan’s note inside the frame and off the scale bar', () => {
+    for (const [W, H] of frames) {
+      const b = buildKeyPlan(meshes, W, H, opts({ yaw: -90, pitch: 0, sectionAp: 1200 }), keyPlanAreas(W, H).plan)
+      expect(collisions(b), `${W} x ${H}`).toEqual([])
+      if (W >= 760) for (const t of b.texts) expect(t.y + t.size * 0.5, `${W} x ${H} ${t.text}`).toBeLessThanOrEqual(H)
+    }
+    const free = buildKeyPlan(meshes, 1200, 600, opts({ sectionAp: null }), keyPlanAreas(1200, 600).plan)
+    expect(free.texts.map(t => t.text).join(' ')).not.toMatch(/arrows/)
+  })
+  it('keeps the plan’s key inside the frame and off the drawing', () => {
+    for (const [W, H] of frames) {
+      const b = buildOrtho(meshes, W, H, opts()), key = b.texts.filter(t => /^Striatum|accumbens|^Outline|^Mouse/.test(t.text))
+      for (const t of key) expect(t.x + t.text.length * t.size * 0.5, `${W} x ${H} ${t.text}`).toBeLessThan(W)
+      const x0 = Math.min(...key.map(t => t.x)), x1 = Math.max(...key.map(t => t.x + t.text.length * t.size * 0.5)), y0 = Math.min(...key.map(t => t.y)), y1 = Math.max(...key.map(t => t.y))
+      const hit = b.strokes.filter(s => /outline/.test(s.layer)).some(s => s.pts.some(pl => { for (let i = 0; i < pl.length; i += 2) if (pl[i]! > x0 && pl[i]! < x1 && pl[i + 1]! > y0 && pl[i + 1]! < y1) return true; return false }))
+      expect(hit, `${W} x ${H}`).toBe(false)
+    }
+  })
+  it('keeps the scale note of the taken-apart view inside narrow frames', () => {
+    for (const W of [294, 364, 500]) for (const t of buildExploded(meshes, W, 560, opts()).texts) expect(t.x + t.text.length * t.size * 0.5, t.text).toBeLessThanOrEqual(W)
+  })
+  it('never puts one part’s number on another', () => {
+    for (const W of [294, 364, 500]) {
+      const ks = buildSeeThrough(meshes, W, 620, opts(DEFAULT_VIEWS['V-07'])).keynotes
+      ks.forEach((a, i) => ks.slice(i + 1).forEach(c => expect(Math.hypot(a.x - c.x, a.y - c.y), `${a.n} and ${c.n}`).toBeGreaterThanOrEqual(18)))
+    }
+  })
+  it('writes a sheet’s magnification clear of the drawing’s own notes', () => {
+    for (const id of ['V-03', 'V-05', 'V-06', 'V-07'] as const) {
+      const s = sheet3DLayout(id, meshes, DEFAULT_VIEWS['V-05'], measure, { sectionAp: 1200 }), n = scaleNote(s)!
+      const x = (n.x - s.area.x) * PX_PER_MM_3D, y = (n.y - s.area.y) * PX_PER_MM_3D - 4
+      expect(collisions({ scales: s.built.scales, texts: [...s.built.texts, { text: 'Scale 10 : 1', x, y, size: 10 }] }).filter(c => /Scale 10/.test(c)), id).toEqual([])
     }
   })
 })

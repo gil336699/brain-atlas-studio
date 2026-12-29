@@ -118,10 +118,12 @@ export function orientationMark(b: Built3D, cam: Camera, x: number, y: number): 
 }
 
 /** A numbered key in rows under a drawing (narrow frames). */
-function bottomKey(b: Built3D, items: { n: number; text: string; filled: boolean }[], x: number, y: number): void {
+function bottomKey(b: Built3D, items: { n: number; text: string; filled: boolean }[], x: number, y: number, measure: (s: string) => number): void {
+  // One size for all the names: the longest must fit the narrowest phones.
+  const size = Math.min(12, 12 * (b.W - x - 34) / Math.max(1, ...items.map(it => measure(it.text))))
   items.forEach((it, i) => {
     b.keynotes.push({ n: it.n, x: x + 9, y: y + i * 21, ax: NaN, ay: NaN, filled: it.filled, name: '' })
-    b.texts.push({ text: it.text, x: x + 26, y: y + i * 21, size: 12 })
+    b.texts.push({ text: it.text, x: x + 26, y: y + i * 21, size })
   })
 }
 
@@ -198,8 +200,17 @@ export function buildSeeThrough(m: Meshes, W: number, H: number, o: Options3D): 
   // No room for label columns: number the parts and list them under the drawing.
   if (!colW && !o.draft) {
     const shown = inner.map((p, i) => ({ p, a: anchors[i] })).filter(x => x.a && p0(x.p.mesh.key))
-    shown.forEach((x, i) => b.keynotes.push({ n: i + 1, x: x.a![0] + 16, y: x.a![1] - 14, ax: x.a![0], ay: x.a![1], filled: x.p.role === 'focus', name: SHORT[x.p.mesh.key]! }))
-    bottomKey(b, shown.map((x, i) => ({ n: i + 1, text: SHORT[x.p.mesh.key]!, filled: x.p.role === 'focus' })), 16, rect.y + rect.h + 48)
+    // A number that would land on another moves to the first free place around its part.
+    const taken: [number, number][] = []
+    const spot = (ax: number, ay: number): [number, number] => {
+      const p = ([[16, -14], [16, 14], [-16, 14], [-16, -14], [0, 26], [0, -26], [30, 0], [-30, 0]] as const).map(([dx, dy]): [number, number] => [ax + dx, ay + dy])
+      const at = p.find(q => !taken.some(t => Math.hypot(t[0] - q[0], t[1] - q[1]) < 19)) ?? p[0]!
+      taken.push(at)
+      return at
+    }
+    const spots = shown.map(x => spot(x.a![0], x.a![1]))
+    shown.forEach((x, i) => b.keynotes.push({ n: i + 1, x: spots[i]![0], y: spots[i]![1], ax: x.a![0], ay: x.a![1], filled: x.p.role === 'focus', name: SHORT[x.p.mesh.key]! }))
+    bottomKey(b, shown.map((x, i) => ({ n: i + 1, text: SHORT[x.p.mesh.key]!, filled: x.p.role === 'focus' })), 16, rect.y + rect.h + 48, o.measure)
   }
   // Labels in a column at the right, one per structure that shows.
   if (colW && !o.draft) {
@@ -208,7 +219,7 @@ export function buildSeeThrough(m: Meshes, W: number, H: number, o: Options3D): 
     const sides: (['left' | 'right', typeof items])[] = two ? [['left', items.filter(i => i.ax < mid)], ['right', items.filter(i => i.ax >= mid)]] : [['right', items]]
     for (const [side, list] of sides) {
       const colX = side === 'right' ? W - colW + 14 : colW - 2
-      const placed = columnLabels(list, colX, side, rect.y + 10, rect.y + rect.h - 10, colW - 22, o.measure, 14)
+      const placed = columnLabels(list, colX, side, rect.y + 10, rect.y + rect.h - 10, colW - 28, o.measure, 14)
       for (const pl of placed) b.labels.push({ ...pl, color: INK, weight: list.find(i => i.text === pl.text)?.focus ? 600 : 400 })
     }
     b.alt = items.map(i => i.text)
@@ -265,7 +276,9 @@ export function buildExploded(m: Meshes, W: number, H: number, o: Options3D): Bu
     }
   }
   const numbered = ['CP', 'ACB', 'GPe', 'GPi', 'STN', 'SNr', 'SNc']
-  b.texts.push({ text: 'Scale holds for lengths parallel to the page.', x: 140, y: rect.y + rect.h + 12, size: 11, color: SUB })
+  // Beside the scale bar where it fits, else under the key.
+  const scaleNote = 'Scale holds for lengths parallel to the page.', beside = 140 + o.measure(scaleNote) <= W - 8
+  b.texts.push({ text: scaleNote, x: beside ? 140 : 16, y: rect.y + rect.h + (beside ? 12 : 48 + 7 * 21), size: 11, color: SUB })
   if (!o.draft && (o.explode ?? 1) >= 0.98) {
     // Keynotes beside each part, on whichever side is free.
     const boxes = all.map(p => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const V = p.V!; for (let i = 0; i < p.mesh.nv; i++) { const x = map.X(V[3 * i]!), y = map.Y(-V[3 * i + 1]!); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y } return [x0, y0, x1, y1] as BBox })
@@ -280,7 +293,7 @@ export function buildExploded(m: Meshes, W: number, H: number, o: Options3D): Bu
     })
   }
   b.alt = numbered.filter(k => m[k]?.nf).map((k, i) => `${i + 1}: ${NAMES[k]}, atlas volume ${atlasVolume(m[k]!)} cubic millimetres per hemisphere`)
-  if (!keyW) bottomKey(b, numbered.filter(k => m[k]?.nf).map(k => ({ n: numbered.indexOf(k) + 1, text: `${NAMES[k]!}, ${atlasVolume(m[k]!)} mm³`, filled: FOCUS.includes(k) })), 16, rect.y + rect.h + 48)
+  if (!keyW) bottomKey(b, numbered.filter(k => m[k]?.nf).map(k => ({ n: numbered.indexOf(k) + 1, text: `${NAMES[k]!}, ${atlasVolume(m[k]!)} mm³`, filled: FOCUS.includes(k) })), 16, rect.y + rect.h + 48, o.measure)
   if (keyW) {
     const lx = W - keyW + 6
     let ly = 26
@@ -327,7 +340,12 @@ export function buildOrtho(m: Meshes, W: number, H: number, o: Options3D): Built
   const bbs = { plan: project(sets.plan, views.plan), side: project(sets.side, views.side), end: project(sets.end, views.end) }
   const wS = bbs.side[2] - bbs.side[0], hS = bbs.side[3] - bbs.side[1], wE = bbs.end[2] - bbs.end[0], hP = bbs.plan[3] - bbs.plan[1]
   const gap = 40, padL = 24, padT = 28, labelH = 46, keyW = W > 900 ? 230 : 0
-  const s = o.scale ?? Math.min((W - padL * 2 - gap - keyW) / (wE + wS), (H - padT - labelH * 2 - gap) / (hP + hS))
+  const fitS = (below: number) => Math.min((W - padL * 2 - gap - keyW) / (wE + wS), (H - padT - labelH * 2 - gap - below) / (hP + hS))
+  let s = o.scale ?? fitS(0)
+  // With no key column, the key goes over the end elevation, or right of the drawing, wherever it fits; else it takes a band underneath.
+  const KEY_W = 172, keyOver = () => wE * s + gap >= KEY_W, keyRight = () => W - (padL + wE * s + gap + wS * s) >= KEY_W + 30
+  const under = !keyW && !keyOver() && !keyRight()
+  if (under && !o.scale) s = Math.max(fitS(KEY_H), 0.4 * fitS(0))
   const xE = padL, xS = padL + wE * s + gap, yP = padT, yS = padT + hP * s + gap + labelH
   const maps: Record<'plan' | 'side' | 'end', ViewMap> = {
     plan: { s, X: x => xS + (x - bbs.plan[0]) * s, Y: y => yP + (y - bbs.plan[1]) * s },
@@ -357,7 +375,8 @@ export function buildOrtho(m: Meshes, W: number, H: number, o: Options3D): Built
   b.texts.push({ text: 'End elevation', x: xE, y: yS + hS * s + 18, size: 12.5, weight: 600 })
   b.texts.push({ text: 'from the nose', x: xE, y: yS + hS * s + 33, size: 12, color: SUB })
   // Key: beside the drawing when there is room, else under the end elevation.
-  const legX = keyW ? W - keyW + 10 : xE, legY = keyW ? padT + 20 : yP + 10
+  const right = !keyW && !under && !keyOver()
+  const legX = keyW ? W - keyW + 10 : right ? xS + wS * s + 24 : xE, legY = keyW ? padT + 20 : under ? yS + hS * s + 60 : yP + 10
   b.strokes.push({ pts: [[legX, legY, legX + 22, legY]], pen: 1, color: ACCENT, dash: [4, 2.5], layer: 'key' })
   b.texts.push({ text: 'Striatum, hidden inside', x: legX + 30, y: legY, size: 12 })
   b.strokes.push({ pts: [[legX, legY + 20, legX + 22, legY + 20]], pen: 2, color: ACCENT, layer: 'key' })
@@ -366,21 +385,28 @@ export function buildOrtho(m: Meshes, W: number, H: number, o: Options3D): Built
   b.texts.push({ text: 'Outline of the brain', x: legX + 30, y: legY + 40, size: 12 })
   b.texts.push({ text: 'Mouse, left hemisphere.', x: legX, y: legY + 66, size: 12, color: SUB })
   b.texts.push({ text: 'Third-angle projection.', x: legX, y: legY + 82, size: 12, color: SUB })
-  b.texts.push({ text: 'Striatum: caudoputamen and accumbens.', x: legX, y: legY + 98, size: 12, color: SUB })
-  b.scales.push({ x: legX, y: legY + 128, pxPerUm: s })
+  b.texts.push({ text: 'Striatum: caudoputamen', x: legX, y: legY + 98, size: 12, color: SUB })
+  b.texts.push({ text: 'and accumbens.', x: legX, y: legY + 114, size: 12, color: SUB })
+  b.scales.push({ x: legX, y: legY + 142, pxPerUm: s })
   return b
 }
 
-/** V-03: side elevation of the brain with the current section marked, drawn in `area` of the frame. */
-export function buildKeyPlan(m: Meshes, W: number, H: number, o: Options3D, area: { x: number; y: number; w: number; h: number }): Built3D {
+/** Height of V-06's key where it goes under the drawing: its rows and the scale bar. */
+const KEY_H = 185
+
+/** V-03: side elevation of the brain with the current section marked, drawn in `area` of the frame. With `plain` (the scale ladder) it has no note, and the brain takes the note's room. */
+export function buildKeyPlan(m: Meshes, W: number, H: number, o: Options3D, area: { x: number; y: number; w: number; h: number }, plain = false): Built3D {
   const cam = camera(-90, 0)
   const shell = part(m, 'root', 'shell'), striatum = present([part(m, 'CP', 'focus'), part(m, 'ACB', 'focus')])
   const parts = present([shell, ...striatum])
   const bb = project(parts, cam)
+  // The note is wrapped first; the scale bar sits above it, and the brain above both.
+  const note = plain ? [] : wrapLabel(`Red dashes: the striatum (caudoputamen and nucleus accumbens) inside the brain.${o.sectionAp != null ? ' The arrows show the direction of view of section A.' : ''}`, area.w, s => o.measure(s) * 0.9)
+  const noteTop = area.y + area.h - 8 - (note.length - 1) * 13
   // Room above and below for the section marks.
-  const rect = { x: area.x, y: area.y + 40, w: area.w, h: area.h - 110 }
+  const rect = { x: area.x, y: area.y + 40, w: area.w, h: plain ? area.h - 110 : noteTop - area.y - 116 }
   const map = viewMap(bb, rect, 6, o.scale)
-  const b: Built3D = { W, H, fill: null, strokes: [], labels: [], keynotes: [], texts: [], marks: [], scales: [{ x: area.x + 6, y: area.y + area.h - 26, pxPerUm: map.s }], facts: [] }
+  const b: Built3D = { W, H, fill: null, strokes: [], labels: [], keynotes: [], texts: [], marks: [], scales: [{ x: area.x + 6, y: noteTop - 30, pxPerUm: map.s }], facts: [] }
   b.fill = softShade(shell ? [shell] : [], map, W, H, [PASTEL.root!], { ss: o.draft ? 1 : 2 })
   if (!o.draft) {
     if (shell) b.strokes.push(...outlines([shell], [shell], map, W, H, { crease: (70 * Math.PI) / 180, pen: 3, color: () => INK, layer: () => 'brain-outline' }))
@@ -402,7 +428,6 @@ export function buildKeyPlan(m: Meshes, W: number, H: number, o: Options3D, area
     for (const yy of [yTop - 13, yBot + 13]) b.marks.push({ x, y: yy, letter: 'A', sheet: o.sectionId ?? 'V-01', toward: 'left' })
   }
   b.texts.push({ text: 'Nose', x: map.X(bb[0]), y: yBot + 6, size: 11.5, color: SUB })
-  const note = wrapLabel('Red dashes: the striatum (caudoputamen and nucleus accumbens) inside the brain. The arrows show the direction of view of section A.', area.w, s => o.measure(s) * 0.9)
-  note.forEach((t, q) => b.texts.push({ text: t, x: area.x, y: area.y + area.h - 2 - (note.length - 1 - q) * 13, size: 11, color: SUB }))
+  note.forEach((t, q) => b.texts.push({ text: t, x: area.x, y: noteTop + q * 13, size: 11, color: SUB }))
   return b
 }

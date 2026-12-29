@@ -43,6 +43,8 @@ export function StageBuilt(p: Props) {
     const el = wrap.current!
     const ro = new ResizeObserver(entries => {
       for (const e of entries) {
+        // A hidden or collapsing window measures 0: keep the last real size, since nothing can be drawn on it.
+        if (e.contentRect.width < 1) continue
         if (e.target === el) setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) })
         else setHeadH(Math.round(e.contentRect.height))
       }
@@ -68,14 +70,14 @@ export function StageBuilt(p: Props) {
     const Hd = Math.max(120, size.h - top)
     const b = build(size.w, Hd, canvasMeasure(ctx))
     ctx.save(); ctx.translate(0, top); paintBuilt(ctx, b); ctx.restore()
-    // Content below the frame (long notes on a phone) makes the stage taller, a few times at most per width.
+    // Content below the frame (long notes on a phone) makes the stage taller, a few times at most per width (each section that loads can add to it).
     const over = builtBottom(b) - Hd
     // For QA: how far the content runs past the bottom and the right edge (text widths estimated).
     c.dataset.overBottom = String(Math.round(over))
     const right = b.texts.map(t => { const w = t.text.length * t.size * 0.53; return { t, over: (t.align === 'center' ? t.x + w / 2 : t.align === 'right' ? t.x : t.x + w) - size.w } }).sort((p, q) => q.over - p.over)[0]
     c.dataset.overRight = String(Math.round(Math.max(0, right?.over ?? 0)))
     c.dataset.overText = right && right.over > 2 ? right.t.text.slice(0, 70) : ''
-    if (over > 2) setGrow(g => (g.w === size.w && g.times >= 3 ? g : { w: size.w, h: size.h + over + 16, times: g.w === size.w ? g.times + 1 : 1 }))
+    if (over > -1) setGrow(g => (g.w === size.w && g.times >= 8 ? g : { w: size.w, h: size.h + over + 16, times: g.w === size.w ? g.times + 1 : 1 }))
     // Facts measured from the drawing (such as a height ratio) go in the heading.
     setFacts(f => (same(f, b.facts) ? f : b.facts))
     const nextAlt = b.alt ?? []

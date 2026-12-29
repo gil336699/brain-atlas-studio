@@ -4,6 +4,7 @@ import type { SectionData } from '../data/types'
 import { emptyBuilt as empty, wrap } from '../draw/chart'
 import { ACCENT, CONTEXT, INK, SUB } from '../draw/tokens'
 import type { Built3D } from '../views3d/build'
+import { MIN_FILL } from '../viewsSpecies/build'
 
 /** Cells drawn per pane at most, each set thinned by an even stride so density reads true. */
 export const MAX_GENE_DOTS = 14000, MAX_CONTEXT_DOTS = 5000
@@ -61,7 +62,7 @@ export function buildGeneLens(d: SectionData, genes: string[], speciesName: stri
   ].flatMap(t => wrap(t, Math.max(34, Math.floor((W - 24) / 6.4))))
   const foot = 64 + notes.length * 15
   const bw = d.bbox[2] - d.bbox[0], bh = d.bbox[3] - d.bbox[1]
-  const s = o.scale ? o.scale * 1000 : wide ? Math.min((W - 24 - gap * (n - 1)) / (n * bw), (H - head - foot) / bh) : Math.min((W - 24) / bw, (H - foot - n * (head + 10)) / (n * bh))
+  const s = o.scale ? o.scale * 1000 : wide ? Math.min((W - 24 - gap * (n - 1)) / (n * bw), (H - head - foot) / bh) : Math.max(MIN_FILL * (W - 24) / bw, Math.min((W - 24) / bw, (H - foot - n * (head + 10)) / (n * bh)))
   const ctxStride = Math.max(1, Math.ceil(d.n / MAX_CONTEXT_DOTS))
   names.forEach((gene, k) => {
     const ox = wide ? 12 + k * (bw * s + gap) : 12, oy = wide ? head : head + k * (bh * s + head + 10)

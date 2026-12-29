@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { GROUP_INDEX } from '../data/groups'
 import type { Neuron } from '../data/neurons'
 import type { SectionData } from '../data/types'
+import { collisions } from '../draw/collisions.testkit'
 import { builtSVG } from '../views3d/paint'
 import { buildDetail, buildLadder, buildNeurons, stepLabel } from '../viewsDetail/build'
-import { buildCellMix, buildCircuit, CONNECTIONS, scheduleRows, unitAlloc } from './build'
+import { buildCellMix, buildCircuit, buildScheduleSheet, CONNECTIONS, scheduleRows, unitAlloc } from './build'
 
 const SUBCLASSES = ['D1 type', 'D2 type', 'Other neuron', 'Astro', 'Oligo', 'Vasc', 'Dopa', 'Other', 'STR Eccentric SPN']
 /**
@@ -187,5 +188,43 @@ describe('details', () => {
     const b = buildLadder(null, section('mouse', 4000, { striatum: false }), neuron('mouse', 400), null, 1400, 500, s => s.length * 6)
     expect(b.texts.filter(t => t.text.startsWith('× '))).toHaveLength(0)
     expect(allText(b)).toMatch(/No striatum in this section/)
+  })
+})
+
+describe('clear text at every size (QA of 2026-12-29)', () => {
+  const long = (d: SectionData): SectionData => ({ ...d, title: 'Section 54 of 147, CCF AP 4.6 mm (about bregma +0.8 mm)' })
+  const human = section('human'), mouse = long(section('mouse')), none = long(section('mouse', 4000, { striatum: false }))
+  const frames: [number, number][] = [[1414, 540], [998, 380], [818, 370], [742, 560], [364, 800], [294, 640]]
+  it('keeps the cell mix’s key clear of its charts', () => {
+    for (const [W, H] of frames) expect(collisions(buildCellMix({ human, mouse }, W, H)), `${W} x ${H}`).toEqual([])
+  })
+  it('keeps the detail callout’s note clear of its scale bars', () => {
+    for (const [W, H] of frames) expect(collisions(buildDetail({ human, mouse }, W, H)), `${W} x ${H}`).toEqual([])
+  })
+  it('keeps the ladder’s captions clear of the scale bars, and inside what the frame can grow to', () => {
+    for (const [W, H] of frames) {
+      const b = buildLadder(null, mouse, neuron('mouse', 450), 4600, W, H, s => s.length * 6.4)
+      expect(collisions(b), `${W} x ${H}`).toEqual([])
+      if (W >= 760) expect(Math.max(...b.texts.map(t => t.y)), `${W} x ${H}`).toBeLessThanOrEqual(H)
+    }
+  })
+  it('never gives a share for a section without striatum', () => {
+    const b = buildCellMix({ human, mouse: none }, 1200, 700)
+    expect(allText(b)).toMatch(/\(human [\d.]+ % of striatal cells\)/)
+    expect(allText(b)).not.toMatch(/mouse 0\.0/)
+    expect(allText(buildScheduleSheet({ human, mouse: none }, 1200, 700))).toMatch(/No striatum in this section/)
+  })
+  it('centres the circuit’s names in their boxes', () => {
+    const b = buildCircuit('healthy', 1200, 700)
+    const t = b.texts.find(x => x.text === 'Cortex')!, box = b.shapes!.find(x => x.layer === 'box-ctx')!
+    expect(t.y).toBeCloseTo((box.pts[1]! + box.pts[5]!) / 2)
+  })
+  it('keeps Hyperdirect off the line back to the cortex', () => {
+    for (const W of [560, 700, 1200]) for (const mode of ['healthy', 'parkinsons'] as const) {
+      const b = buildCircuit(mode, W, 520), t = b.texts.find(x => x.text === 'Hyperdirect')!
+      const back = Math.max(...b.strokes.find(s => s.layer === 'return')!.pts[0]!.filter((_, i) => i % 2 === 0))
+      expect(t.align === 'right' ? t.x : t.x + t.text.length * t.size * 0.5).toBeLessThan(back)
+      expect(collisions(b)).toEqual([])
+    }
   })
 })

@@ -136,11 +136,17 @@ export function buildDetail(sec: { human: SectionData | null; mouse: SectionData
   const footH = footer.length * 15 + 8
   // Each species: a section inset and its detail window, side by side (wide) or stacked.
   const cellW = wide ? (W - 24) / n : W - 24, cellH = wide ? H - 20 - footH : (H - 20 - footH) / n
-  const head = 46, under = 70
-  const fitted = Math.max(40, Math.min(wide ? cellW * 0.52 : cellW * 0.5, cellH - head - under))
+  // Under each window: its caption (more lines where the window is narrow), then the scale bar and its labels.
+  const head = 46, underFor = (side: number) => Math.max(70, 16 + wrap('161 typed cells in the 0.3 × 0.3 mm window; 85 are canonical D1 or D2 spiny neurons', charsIn(Math.max(side, 150))).length * 15 + 8 + 20)
+  let under = underFor(Infinity)
+  const fitIn = () => Math.max(40, Math.min(wide ? cellW * 0.52 : cellW * 0.5, cellH - head - under))
+  let fitted = fitIn()
+  // A narrower window wraps its caption to more lines, which needs more room under it.
+  if (!o.scale) for (let it = 0; it < 4 && underFor(fitted) > under; it++) { under = underFor(fitted); fitted = fitIn() }
   const s = o.scale ?? fitted / (WINDOW_MM * 1000)
   const side = WINDOW_MM * 1000 * s
   const alt: string[] = []
+  let lowest = 0
   rows.forEach((d, k) => {
     const x0 = 12 + (wide ? k * cellW : 0), y0 = 10 + (wide ? 0 : k * cellH)
     const tag = striatumAt(d)
@@ -170,9 +176,12 @@ export function buildDetail(sec: { human: SectionData | null; mouse: SectionData
     b.dots!.push(...w.dots)
     const y = caption(b, `${w.count} typed cells in the 0.3 × 0.3 mm window; ${w.spn} are canonical D1 or D2 spiny neurons`, box.x, box.y + box.h + 16, Math.max(side, 150), 11.5, 15)
     b.scales.push({ x: box.x, y: y + 8, pxPerUm: s })
+    lowest = Math.max(lowest, y + 28)
     alt.push(`${label}, ${d.title}: ${w.count} typed cells in a 0.3 mm window, ${w.spn} of them canonical spiny neurons.`)
   })
-  footer.forEach((l, i) => b.texts.push({ text: l, x: 12, y: H - footH + 12 + i * 15, size: 11.5, color: SUB }))
+  // At the foot of the frame, or under the last scale bar where the windows run lower.
+  const fy = Math.max(H - footH + 12, lowest + 8)
+  footer.forEach((l, i) => b.texts.push({ text: l, x: 12, y: fy + i * 15, size: 11.5, color: SUB }))
   b.alt = [`The same 0.3 by 0.3 mm window called out of each striatum at one scale, cells as 10 µm discs; canonical D1 cells are red discs and D2 cells red rings. ${alt.join(' ')}`]
   return b
 }
@@ -185,16 +194,16 @@ export const stepLabel = (ratio: number) => (ratio >= 1.5 ? `× ${Math.round(rat
  * cortical pyramidal neuron for scale: the Allen Cell Types Database has no
  * reconstructed striatal neurons.
  */
-export function buildLadder(m: Record<string, Mesh> | null, d: SectionData | null, neuron: Neuron | null, sectionAp: number | null, W: number, H: number, measure: (s: string) => number): Built3D {
+export function buildLadder(m: Record<string, Mesh> | null, d: SectionData | null, neuron: Neuron | null, sectionAp: number | null, W: number, H: number, measure: (s: string) => number, capLines = 6): Built3D {
   const n = 4, wide = W >= 760, gap = wide ? 52 : 30
-  // Under each frame: its scale bar, then up to six lines of caption (they start 44 px below it).
-  const under = 44 + 6 * 14 + 10
+  // Under each frame: its scale bar and the bar's labels, then the caption, clear of them.
+  const CAP = 50, under = CAP + capLines * 14 + 4
   const fw = wide ? (W - gap * (n + 1)) / n : W - 24
   const fh = Math.max(60, wide ? H - 36 - under : (H - 30) / n - 18 - under - gap)
   const frames = Array.from({ length: n }, (_, k) => wide ? { x: gap + k * (fw + gap), y: 36, w: fw, h: fh } : { x: 12, y: 30 + k * (fh + 18 + under + gap), w: fw, h: fh })
   // Frame 1 uses the key plan's elevation, drawn into its frame; its section marks and note are left out.
   const f1 = frames[0]!
-  const b: Built3D = m ? buildKeyPlan(m, W, H, { style: 'shaded', yaw: -90, pitch: 0, measure, sectionAp }, { x: f1.x, y: f1.y - 40, w: f1.w, h: f1.h + 110 }) : empty(W, H)
+  const b: Built3D = m ? buildKeyPlan(m, W, H, { style: 'shaded', yaw: -90, pitch: 0, measure, sectionAp }, { x: f1.x, y: f1.y - 40, w: f1.w, h: f1.h + 110 }, true) : empty(W, H)
   b.marks = []
   b.texts = b.texts.filter(t => t.text !== 'Nose' && t.y <= f1.y + f1.h)
   b.dots = b.dots ?? []
@@ -209,8 +218,11 @@ export function buildLadder(m: Record<string, Mesh> | null, d: SectionData | nul
     b.strokes.push({ pts: [[f.x, f.y, f.x + f.w, f.y, f.x + f.w, f.y + f.h, f.x, f.y + f.h, f.x, f.y]], pen: 2, color: INK, layer: `frame-${k + 1}` })
     b.texts.push({ text: titles[k]!, x: f.x, y: f.y - 14, size: 12.5, weight: 600 })
   })
-  const capY = fh + 44
-  if (m) caption(b, 'Mouse brain from the side. Red dashes: the striatum inside it; the dash-dot line: the section in 2.', f1.x, f1.y + capY, fw)
+  const capY = fh + CAP
+  let lines = 0
+  const cap = (text: string, f: { x: number; y: number }) => { lines = Math.max(lines, Math.round((caption(b, text, f.x, f.y + capY, fw) - f.y - capY) / 14)) }
+  // A section with no atlas position has no line to explain.
+  if (m) cap(`Mouse brain from the side. Red dashes: the striatum inside it${sectionAp != null ? '; the dash-dot line: the section in 2' : ''}.`, f1)
   const alt: string[] = []
   let windowCells: number | null = null
   if (d) {
@@ -224,7 +236,7 @@ export function buildLadder(m: Record<string, Mesh> | null, d: SectionData | nul
     }
     const tag = striatumAt(d)
     scaleAt(1, T.s / 1000)
-    caption(b, `${d.title}.${tag ? ' The red square is the window in 3.' : ' No striatum in this section.'}`, f.x, f.y + capY, fw)
+    cap(`${d.title}.${tag ? ' The red square is the window in 3.' : ' No striatum in this section.'}`, f)
     if (tag) {
       const h = (WINDOW_MM / 2) * T.s, cx = X(T, tag.x), cy = Y(T, tag.y)
       b.strokes.push({ pts: [[cx - h, cy - h, cx + h, cy - h, cx + h, cy + h, cx - h, cy + h, cx - h, cy - h]], pen: 2, color: ACCENT, layer: 'neighbourhood-window' })
@@ -235,8 +247,8 @@ export function buildLadder(m: Record<string, Mesh> | null, d: SectionData | nul
       b.dots.push(...w.dots)
       scaleAt(2, s3)
       windowCells = w.count
-      caption(b, `${w.count} typed cells in the window, drawn as ${SOMA_UM} µm discs.`, g.x, g.y + capY, fw)
-    } else caption(b, 'No window: this section has no striatum.', frames[2]!.x, frames[2]!.y + capY, fw)
+      cap(`${w.count} typed cells in the window, drawn as ${SOMA_UM} µm discs.`, g)
+    } else cap('No window: this section has no striatum.', frames[2]!)
     alt.push(`Frame 2: ${d.title}${tag ? ', with the window marked' : ', no striatum'}.`)
   }
   if (neuron) {
@@ -245,8 +257,10 @@ export function buildLadder(m: Record<string, Mesh> | null, d: SectionData | nul
     const r = neuronStrokes(neuron, x => ox + x * s4, y => oy - (y - neuron.bbox[1]) * s4, s4, 'neuron', false)
     b.strokes.push(...r.strokes); b.dots.push(...r.dots)
     scaleAt(3, s4)
-    caption(b, `Not a striatal cell: the Allen Cell Types Database has none. Mouse, ${neuron.area}, specimen ${neuron.specimenId}. Dendrites ${Math.round(neuron.heightUm)} × ${Math.round(neuron.widthUm)} µm; the window in 3 is ${WINDOW_MM * 1000} µm.`, f.x, f.y + capY, fw)
+    cap(`Not a striatal cell: the Allen Cell Types Database has none. Mouse, ${neuron.area}, specimen ${neuron.specimenId}. Dendrites ${Math.round(neuron.heightUm)} × ${Math.round(neuron.widthUm)} µm; the window in 3 is ${WINDOW_MM * 1000} µm.`, f)
   }
+  // The narrowest frames wrap a caption past six lines: draw again with room for it.
+  if (lines > capLines) return buildLadder(m, d, neuron, sectionAp, W, H, measure, lines)
   // Arrows between frames, each with the step in magnification.
   const steps: string[] = []
   for (let k = 0; k < n - 1; k++) {

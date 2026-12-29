@@ -77,6 +77,13 @@ async function readAll(res: Response, onBytes: (n: number) => void, expected: nu
   }
   return got === expected ? out : out.subarray(0, got)
 }
+/** A request that never got an answer: say so in words, not in the browser's ("Failed to fetch", "Load failed"). */
+export async function reach(url: string, init?: RequestInit): Promise<Response> {
+  try { return await fetch(url, init) } catch (err) {
+    if (init?.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+    throw new Error('The Allen Brain Cell Atlas could not be reached. Check your internet connection, then try again.', { cause: err })
+  }
+}
 /** ETags compare without quotes or the weak-validator prefix a proxy may add. */
 export const sameEtag = (a: string, b: string) => a.replace(/^W\//, '').replaceAll('"', '') === b.replace(/^W\//, '').replaceAll('"', '')
 
@@ -89,7 +96,7 @@ export function createNet(bucket: string, signal?: AbortSignal): Net {
       const key = `${file.etag}|${file.path}|${start}-${end}`
       const hit = await cacheGet(key)
       if (hit) { stats.cached += hit.byteLength; onBytes(hit.byteLength); return new Uint8Array(hit) }
-      const res = await fetch(`${bucket}/${file.path}`, { headers: { Range: `bytes=${start}-${end - 1}` }, signal })
+      const res = await reach(`${bucket}/${file.path}`, { headers: { Range: `bytes=${start}-${end - 1}` }, signal })
       // A 200 means the whole file is on its way: stop it before saying why.
       if (res.status !== 206) { void res.body?.cancel(); throw new Error(`The Allen Brain Cell Atlas answered ${res.status} to a partial read of ${file.path}.`) }
       const etag = res.headers.get('etag') ?? ''
@@ -104,7 +111,7 @@ export function createNet(bucket: string, signal?: AbortSignal): Net {
       const key = `text|${path}`
       const hit = await cacheGet(key)
       if (hit) { stats.cached += hit.byteLength; return new TextDecoder().decode(hit) }
-      const res = await fetch(`${bucket}/${path}`, { signal })
+      const res = await reach(`${bucket}/${path}`, { signal })
       if (!res.ok) throw new Error(`The Allen Brain Cell Atlas answered ${res.status} for ${path}.`)
       const buf = await res.arrayBuffer()
       stats.bytes += buf.byteLength

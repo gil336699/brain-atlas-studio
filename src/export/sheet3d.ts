@@ -3,7 +3,7 @@
 // vector paths on named layers; the local colour and soft shade is one image
 // layer under them. SVG and PNG come from the same built geometry.
 import type { SectionData } from '../data/types'
-import { drawCells, drawLines, label, type Transform } from '../draw/section'
+import { drawCells, drawLines, label, niceLength, type Transform } from '../draw/section'
 import { INK, PAPER, SUB } from '../draw/tokens'
 import type { Mesh } from '../geom/surface'
 import { drawingById } from '../views/drawings'
@@ -108,12 +108,14 @@ const f2 = (v: number) => v.toFixed(2)
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 /** Where the first scale bar's magnification note goes, in sheet mm. */
-function scaleNote(s: Sheet3D): { x: number; y: number } | null {
+export function scaleNote(s: Sheet3D): { x: number; y: number } | null {
   const sc = s.built.scales[0]
   if (!sc || s.scaleKind !== 'mag') return null
   const k = 1 / PX_PER_MM_3D
-  // Under the scale bar, where no caption sits.
-  return { x: s.area.x + sc.x * k, y: s.area.y + (sc.y + 30) * k }
+  // Under the scale bar, or beside it where a caption sits under it.
+  const caption = s.built.texts.some(t => Math.abs(t.y - (sc.y + 30)) < 14 && t.x < sc.x + 90 && t.x > sc.x - 90)
+  const bar = niceLength(100 / (sc.pxPerUm * 1000)) * sc.pxPerUm * 1000
+  return caption ? { x: s.area.x + (sc.x + bar + 10) * k, y: s.area.y + (sc.y + 4) * k } : { x: s.area.x + sc.x * k, y: s.area.y + (sc.y + 30) * k }
 }
 
 export function sheet3DSVG(s: Sheet3D, fillHref: string | null): string {

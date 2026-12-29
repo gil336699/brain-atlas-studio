@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DatasetId } from '../data/licenses'
 import type { SectionData } from '../data/types'
 import type { Mesh } from '../geom/surface'
-import { canvasMeasure, drawCells, drawLines, fit, label } from '../draw/section'
+import { canvasMeasure, drawCells, drawLines, fit, label, wrapLabel } from '../draw/section'
 import { ACCENT, LW } from '../draw/tokens'
 import { buildExploded, buildKeyPlan, buildOrtho, buildSeeThrough, type Built3D } from '../views3d/build'
 import { describeView, keyPlanAreas, type Drawing3D, type View3D } from '../views3d/layout'
@@ -58,6 +58,8 @@ export function Stage3D(p: Props) {
     const el = wrap.current!
     const ro = new ResizeObserver(entries => {
       for (const e of entries) {
+        // A hidden or collapsing window measures 0: keep the last real size, since nothing can be drawn on it.
+        if (e.contentRect.width < 1) continue
         if (e.target === el) setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) })
         else setHeadH(Math.round(e.contentRect.height))
       }
@@ -100,7 +102,11 @@ export function Stage3D(p: Props) {
       // The title on one line if it fits, else the letter above the title.
       const head = `Section A: ${d.title}`
       if (measure(head) * 1.04 <= r.w) label(ctx, head, r.x, r.y, { size: 12.5, weight: 600 })
-      else { label(ctx, 'Section A', r.x, r.y - 8, { size: 12.5, weight: 600 }); label(ctx, d.title, r.x, r.y + 8, { size: 11.5 }) }
+      else {
+        const lines = wrapLabel(d.title, r.w, measure)
+        label(ctx, 'Section A', r.x, r.y - 8 - (lines.length - 1) * 13, { size: 12.5, weight: 600 })
+        lines.forEach((l, i) => label(ctx, l, r.x, r.y + 8 - (lines.length - 1 - i) * 13, { size: 11.5 }))
+      }
       ctx.strokeStyle = ACCENT; ctx.lineWidth = LW[1]
     }
     if (dragAp != null && b.ap) {
@@ -110,6 +116,8 @@ export function Stage3D(p: Props) {
     ctx.restore()
   }, [meshes, drawing, view, draft, section, sectionAp, nearestLabel, dragAp, size, top])
 
+  // On touch screens a swipe up or down scrolls the page (touch-action: pan-y), so a
+  // drawing that fills the screen never traps it; a drag that starts sideways turns.
   // Pointer: turn the model, or move the section line on the key plan.
   const at = (e: React.PointerEvent) => { const r = canvas.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top - top } }
   const turnable = p.drawing === 'V-05' || p.drawing === 'V-07'
@@ -156,14 +164,17 @@ export function Stage3D(p: Props) {
 
   const [title, fixedSub] = HEADS[p.drawing]
   // Turnable drawings say where the viewer stands, as the view turns.
+  const touch = matchMedia('(pointer: coarse)').matches
   const sub = p.drawing === 'V-05' || p.drawing === 'V-07'
-    ? `Mouse, left hemisphere, ${describeView(p.view.yaw, p.view.pitch)}. Allen atlas sampled every 40 µm, surfaces smoothed, so detail under about 0.1 to 0.2 mm is not shown. Drag to turn it`
+    ? `Mouse, left hemisphere, ${describeView(p.view.yaw, p.view.pitch)}. Allen atlas sampled every 40 µm, surfaces smoothed, so detail under about 0.1 to 0.2 mm is not shown. ${touch ? 'Drag sideways' : 'Drag'} to turn it`
     : fixedSub
   const L = p.load
+  // Narrow windows: give the drawing height (the key plan stacks two drawings). Short
+  // windows: the taken-apart view keeps room for the whole key beside it.
+  const minH = size.w < 620 ? Math.round(size.w * (p.drawing === 'V-03' ? 1.7 : 1.25) + 240) : p.drawing === 'V-05' && size.w > 700 ? top + 470 : 0
   return (
-    // Narrow windows: give the drawing height (the key plan stacks two drawings).
-    <main className="stage" ref={wrap} style={size.w < 620 ? { minHeight: Math.round(size.w * (p.drawing === 'V-03' ? 1.7 : 1.25) + 240) } : undefined}>
-      <canvas ref={canvas} role="img" aria-label={`${title}. ${sub}.${turnable ? ' Use the arrow keys to turn it.' : ''}`} style={{ cursor: turnable ? 'grab' : p.drawing === 'V-03' ? 'ew-resize' : 'default', touchAction: turnable || p.drawing === 'V-03' ? 'none' : 'auto' }}
+    <main className="stage" ref={wrap} style={minH ? { minHeight: minH } : undefined}>
+      <canvas ref={canvas} role="img" aria-label={`${title}. ${sub}.${turnable ? ' Use the arrow keys to turn it.' : ''}`} style={{ cursor: turnable ? 'grab' : p.drawing === 'V-03' ? 'ew-resize' : 'default', touchAction: turnable || p.drawing === 'V-03' ? 'pan-y' : 'auto' }}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}
         tabIndex={turnable ? 0 : undefined} onKeyDown={onKey} data-own-keys={turnable ? '' : undefined} />
       {alt.length > 0 && <ul className="visually-hidden" aria-label="Parts in the drawing">{alt.map(t => <li key={t}>{t}</li>)}</ul>}

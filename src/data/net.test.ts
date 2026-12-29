@@ -42,4 +42,11 @@ describe('network reads', () => {
     const got = await createNet('https://bucket').range(file, 0, 10, () => {})
     expect(got.length).toBe(10)
   })
+  it('says in plain words that the atlas could not be reached, and lets a cancel stay a cancel', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(createNet('https://example.org').text('a.csv')).rejects.toThrow(/could not be reached. Check your internet connection/)
+    await expect(createNet('https://example.org').range(file, 0, 10, () => {})).rejects.toThrow(/could not be reached/)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('stop', 'AbortError')))
+    await expect(createNet('https://example.org').text('a.csv')).rejects.toMatchObject({ name: 'AbortError' })
+  })
 })
