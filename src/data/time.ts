@@ -2,6 +2,7 @@
 // striatum and per donor for the developing mouse visual cortex, built by
 // scripts/build-time.mjs. They hold counts, no cells.
 import type { FileRef } from './dataIndex'
+import { APP_FILES, reach } from './net'
 
 export interface AgingSample {
   donor: string
@@ -44,7 +45,7 @@ export function checkTime(raw: unknown): TimeSummary {
 }
 
 export async function loadTime(signal?: AbortSignal): Promise<TimeSummary> {
-  const r = await fetch('./time-summary.json', { signal })
+  const r = await reach('./time-summary.json', { signal }, APP_FILES)
   if (!r.ok) throw new Error(`The time summary could not be read (${r.status}).`)
   return checkTime(await r.json())
 }

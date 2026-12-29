@@ -7,7 +7,7 @@ import type { SectionData } from '../data/types'
 import { emptyBuilt, noteLines, wrap } from '../draw/chart'
 import { ACCENT, CONTEXT, INK, SUB } from '../draw/tokens'
 import type { Built3D } from '../views3d/build'
-import { judge, type Path } from './track'
+import { judge, passedText, type Path } from './track'
 
 export const METHOD_PROBE = 'A straight path through one mouse section; a cell is passed when its centre lies within 20 µm of it. Edges of the striatum (caudoputamen and nucleus accumbens) read from the cells’ atlas regions in 0.1 mm steps. No electrical recording is used.'
 /** Cells drawn in the section at most, thinned by one even stride. */
@@ -16,12 +16,13 @@ export interface TrackState { depth: number; stopped: boolean; marks: boolean }
 
 export function buildTrack(d: SectionData, p: Path | null, st: TrackState, W: number, H: number, o: { scale?: number } = {}): Built3D {
   const b = emptyBuilt(W, H)
-  const wide = W >= 620, logW = wide ? 264 : 130, head = 40
+  const wide = W >= 620, logW = wide ? 264 : 146, head = 40
   const chars = Math.max(30, Math.floor((W - 24) / 6.4))
-  const verdict = p && st.stopped ? judge(d, p, st.depth).text : ''
+  const verdict = p && st.stopped ? judge(p, st.depth).text : ''
   const NOTE = 'The sounds stand for cell types; they are not recordings. In life the striatum is a rather quiet place for an electrode.'
   // Room for the result is kept from the start, so the section never changes size when the needle stops.
-  const foot = 62 + Math.max(2, Math.ceil(170 / chars), wrap(verdict, chars).length) * 17 + wrap(NOTE, chars).length * 15
+  const passed = p ? passedText(p, st.depth) : ''
+  const foot = 66 + Math.max(2, Math.ceil(170 / chars), wrap(verdict, chars).length) * 17 + (Math.ceil(100 / chars) + wrap(NOTE, chars).length) * 15
   const bw = d.bbox[2] - d.bbox[0], bh = d.bbox[3] - d.bbox[1]
   // Never too small to see: a short frame grows instead (the stage reads how far the drawing runs).
   const fitW = (W - 24 - logW - 16) / bw
@@ -87,10 +88,9 @@ export function buildTrack(d: SectionData, p: Path | null, st: TrackState, W: nu
   }
   if (st.stopped) {
     b.strokes.push({ pts: [[nx + 5, tip, lx + lw + 6, tip]], pen: 1, color: INK, dash: [3, 2.5], layer: 'stop-line' })
-    b.texts.push({ text: wide ? `You stopped, ${st.depth.toFixed(1)} mm` : `Stop, ${st.depth.toFixed(1)}`, x: lx + lw + 8, y: tip, size: 12, weight: 600 })
-    noteLines(b, NOTE, ox, noteLines(b, verdict, ox, bottom + 48, chars, 12.5, INK, 17) + 4, chars, 11, SUB)
-    const n = (v: string) => p.cells.filter(c => c.voice === v && c.depth <= st.depth).length
-    b.alt = [verdict, `The needle passed ${n('d1')} canonical D1 and ${n('d2')} canonical D2 spiny neurons, ${n('neuron')} other neurons and ${n('other')} other cells.`, NOTE]
+    b.texts.push({ text: wide ? `You stopped, ${st.depth.toFixed(1)} mm` : `Stop, ${st.depth.toFixed(1)} mm`, x: lx + lw + 8, y: tip, size: 12, weight: 600 })
+    noteLines(b, NOTE, ox, noteLines(b, passed, ox, noteLines(b, verdict, ox, bottom + 48, chars, 12.5, INK, 17) + 2, chars, 11, INK), chars, 11, SUB)
+    b.alt = [`${d.title}, seen from behind.`, verdict, passed, NOTE]
   }
   return b
 }

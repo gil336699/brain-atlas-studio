@@ -6,7 +6,7 @@
 // grid of parcellation indices. The grid is kept in the browser, so this
 // happens once.
 import type { FileRef } from './dataIndex'
-import { cacheGetBytes, cachePutBytes, checkCancelled, sameEtag, type Net } from './net'
+import { cacheGetBytes, cachePutBytes, checkCancelled, online, reach, sameEtag, ATLAS, type Net } from './net'
 
 /** A label grid: value = parcellation index, axes x = AP, y = DV, z = ML, in steps of `step` µm. */
 export interface LabelVolume { w: number; h: number; d: number; step: number; data: Uint16Array }
@@ -100,7 +100,7 @@ export async function loadCcfHemisphere(file: FileRef, bucket: string, net: Net,
     net.stats.cached += hit.byteLength
     return { w, h, d, step, data: new Uint16Array(hit.slice(16)) }
   }
-  const res = await fetch(`${bucket}/${file.path}`, { signal: net.signal })
+  const res = await reach(`${bucket}/${file.path}`, { signal: net.signal })
   if (!res.ok || !res.body) throw new Error(`The Allen Brain Cell Atlas answered ${res.status} for ${file.path}.`)
   const etag = res.headers.get('etag') ?? ''
   if (etag && file.etag && !sameEtag(etag, file.etag)) { void res.body.cancel(); throw new Error(`${file.path} has changed since the data index was built. The app needs a new data index.`) }
@@ -114,7 +114,7 @@ export async function loadCcfHemisphere(file: FileRef, bucket: string, net: Net,
   const sampler = new NiftiSampler(CCF_VOLUME_STRIDE, CCF_HALF)
   try {
     while (!sampler.done) {
-      const { value, done } = await reader.read()
+      const { value, done } = await online(reader.read(), ATLAS, net.signal)
       if (done) break
       sampler.push(value)
       checkCancelled(net)

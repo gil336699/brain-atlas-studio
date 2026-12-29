@@ -4,6 +4,8 @@
 // with the pia at the top. The tree is chained into unbranched polylines by
 // type (axon, basal dendrite, apical dendrite) for drawing.
 
+import { CELL_TYPES, online, reach } from './net'
+
 export const CELL_TYPES_API = 'https://api.brain-map.org'
 
 export interface SwcNode { id: number; type: number; x: number; y: number; z: number; r: number; parent: number }
@@ -100,18 +102,18 @@ interface SpecimenRow {
 /** Load one specimen's upright reconstruction from the Allen Cell Types API. */
 export async function loadNeuron(specimenId: number, signal?: AbortSignal): Promise<Neuron> {
   const q = `model::Specimen,rma::criteria,[id$eq${specimenId}],rma::include,neuron_reconstructions(well_known_files),structure,donor(organism),alignment3d`
-  const res = await fetch(`${CELL_TYPES_API}/api/v2/data/query.json?criteria=${encodeURIComponent(q)}`, { signal })
+  const res = await reach(`${CELL_TYPES_API}/api/v2/data/query.json?criteria=${encodeURIComponent(q)}`, { signal }, CELL_TYPES)
   if (!res.ok) throw new Error(`The Allen Cell Types Database answered ${res.status} for specimen ${specimenId}.`)
-  const sp = (await res.json() as { msg?: SpecimenRow[] }).msg?.[0]
+  const sp = (await online(res.json(), CELL_TYPES, signal) as { msg?: SpecimenRow[] }).msg?.[0]
   if (!sp) throw new Error(`Specimen ${specimenId} is not in the Allen Cell Types Database.`)
   // The reconstruction itself, not its marker file or summary picture.
   const file = sp.neuron_reconstructions?.flatMap(r => r.well_known_files ?? []).find(w => /_m\.swc$/.test(w.path ?? '') && !/marker/.test(w.path ?? ''))
   if (!file) throw new Error(`Specimen ${specimenId} has no reconstruction file.`)
-  const swc = await fetch(`${CELL_TYPES_API}${file.download_link}`, { signal })
+  const swc = await reach(`${CELL_TYPES_API}${file.download_link}`, { signal }, CELL_TYPES)
   if (!swc.ok) throw new Error(`The reconstruction of specimen ${specimenId} could not be read (${swc.status}).`)
   const a = sp.alignment3d
   const tvr = a ? Array.from({ length: 12 }, (_, i) => Number(a[`tvr_${String(i).padStart(2, '0')}`])) : null
-  const nodes = alignNodes(parseSWC(await swc.text()), tvr && tvr.every(Number.isFinite) ? tvr : null)
+  const nodes = alignNodes(parseSWC(await online(swc.text(), CELL_TYPES, signal)), tvr && tvr.every(Number.isFinite) ? tvr : null)
   // A body that parses to nothing (an error page sent with status 200, say) must not be drawn as a cell.
   if (!nodes.some(n => n.parent === -1)) throw new Error(`The reconstruction of specimen ${specimenId} holds no traced cell.`)
   const { chains, somaR } = chainTree(nodes)

@@ -124,6 +124,7 @@ select { min-height: 28px; border-radius: var(--r-ctl); border: 1px solid var(--
   .btn, .picker-btn, .seg label, select, input[type=range] { min-height: 44px; }
   select { height: 44px; }
   .btn.icon { width: 44px; }
+  button.lic::after { inset: -10px -2px; }
 }
 
 /* Stage: the drawing fills the window; panes are white sheets. */
@@ -222,15 +223,21 @@ kbd { font: 600 12px var(--font); border: 1px solid var(--line); border-bottom-w
 .stage-probe .text-head .t { max-width: 100ch; }
 .stage-probe .text-head { margin-bottom: 8px; padding: 0 12px; }
 .probe-canvas { position: relative; flex: 1 0 auto; min-height: 300px; }
+.probe-sounds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 10px; font-size: var(--step--1); }
 .probe-bar { display: grid; gap: 8px; margin-top: 8px; padding: 0 12px; font-size: var(--step--1); }
 .probe-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.probe-row .k { color: #5E5E63; }
-.probe-bar .btn { background: #FFFFFF; color: #1D1D1F; border-color: #D2D2D7; display: inline-flex; align-items: center; gap: 6px; }
-.probe-bar .btn.primary { background: #1D1D1F; color: #FFFFFF; border-color: #1D1D1F; }
-.probe-bar .btn.primary[aria-pressed=true] { background: #B3241B; border-color: #B3241B; }
+.stage-probe .k { color: #5E5E63; }
+.stage-probe .btn { background: #FFFFFF; color: #1D1D1F; border-color: #D2D2D7; display: inline-flex; align-items: center; gap: 6px; }
+.stage-probe .btn.primary { background: #1D1D1F; color: #FFFFFF; border-color: #1D1D1F; }
+.stage-probe .btn.primary[aria-pressed=true] { background: #B3241B; border-color: #B3241B; }
 /* A held button must never select text or open the phone's menu. */
 .probe-hold { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 .probe-check { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
 .probe-check input { accent-color: #B3241B; width: 16px; height: 16px; margin: 0; }
 @media (pointer: coarse) { .probe-check { min-height: 44px; } }
-@media (max-width: 440px) { .probe-row input[type=range] { flex: 1 1 60%; width: auto; } }
+@media (max-width: 440px) {
+  .probe-row input[type=range] { flex: 1 1 60%; width: auto; }
+  .probe-sounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .probe-sounds .k { grid-column: 1 / -1; }
+  .probe-sounds .btn { padding: 0 6px; gap: 4px; justify-content: center; white-space: normal; line-height: 1.2; }
+}

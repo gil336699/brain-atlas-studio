@@ -10,7 +10,7 @@ import { ACCENT } from '../draw/tokens'
 import type { ExportSpec } from '../export/sheet3d'
 import { buildTrack, METHOD_PROBE } from '../probe/build'
 import { ProbeSound } from '../probe/sound'
-import { judge, pathAt, type Voice } from '../probe/track'
+import { bestEntry, judge, pathAt, type Voice } from '../probe/track'
 import { paintBuilt } from '../views3d/paint'
 import { PaneBadge } from './LicenseBadge'
 import type { PaneLoad } from './Stage'
@@ -37,14 +37,20 @@ interface Props {
   datasets: DatasetId[]
   onCredits: () => void
   onRetry: () => void
+  /** Goes to the section the app opens with, which has a large striatum. */
+  onGoodSection: () => void
   /** What the export sheet draws: the track once the needle has stopped, else nothing. */
   onSheet: (s: ExportSpec | null) => void
 }
 
-export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onSheet }: Props) {
+export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onGoodSection, onSheet }: Props) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ w: 900, h: 420 })
-  const [at, setAt] = useState(0.5)
+  // Each section starts where a path runs longest through its striatum, so the first try can be won.
+  const start = useMemo(() => (d ? bestEntry(d) : null), [d])
+  const [picked, setAt] = useState<number | null>(null)
+  const at = picked ?? start ?? 0.5
+  const none = !!d && start === null
   const [depth, setDepth] = useState(0)
   const [stopped, setStopped] = useState(false)
   const [marks, setMarks] = useState(false)
@@ -52,16 +58,25 @@ export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onS
   const [holding, setHolding] = useState(false)
   // A new section is new tissue: the needle comes out and the drawing goes blank again.
   const [label, setLabel] = useState(d?.label)
-  if (d && d.label !== label) { setLabel(d.label); setDepth(0); setStopped(false); setHolding(false); setAt(0.5) }
+  if (d && d.label !== label) { setLabel(d.label); setDepth(0); setStopped(false); setHolding(false); setAt(null) }
 
   const sound = useRef<ProbeSound | null>(null)
   useEffect(() => () => { sound.current?.stop(); sound.current = null }, [])
-  const wake = () => { sound.current ??= new ProbeSound(); if (!sound.current.start()) setMute(true) }
+  const wake = (tap = false) => { sound.current ??= new ProbeSound(); if (!sound.current.start(tap)) setMute(true) }
+  // On a touch screen the first hold stays silent until something has been tapped.
+  const [waiting, setWaiting] = useState(false)
 
   const path = useMemo(() => (d ? pathAt(d, d.bbox[0] + at * (d.bbox[2] - d.bbox[0])) : null), [d, at])
   const end = path ? path.bottom - path.top : 0
   const pos = useRef(0)
-  useEffect(() => { pos.current = depth }, [depth])
+  // Before the next frame of a hold in progress, so a new section never starts part way down.
+  useLayoutEffect(() => { pos.current = depth }, [depth, d])
+
+  // The button that was pressed goes away with the tissue's blank: the one that takes its place gets the focus.
+  const again = useRef<HTMLButtonElement>(null), hold = useRef<HTMLButtonElement>(null)
+  const [focusOn, setFocusOn] = useState<'again' | 'hold' | null>(null)
+  useEffect(() => { if (focusOn) (focusOn === 'again' ? again : hold).current?.focus({ preventScroll: true }) }, [focusOn])
+  const stop = () => { setHolding(false); setStopped(true); setFocusOn('again') }
 
   /** Take the needle from where it is to `to`, playing what it passes over `seconds`. */
   const advance = useCallback((to: number, seconds: number) => {
@@ -73,15 +88,16 @@ export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onS
     hit.forEach((c, i) => { if (i % every === 0) sound.current?.play(c.voice, ((c.depth - from) / (goal - from)) * seconds) })
     pos.current = goal
     setDepth(goal)
-    if (goal >= end) { setHolding(false); setStopped(true) }
-  }, [path, end])
+    if (goal >= end) { setHolding(false); setStopped(true); setFocusOn('again') }
+  }, [path, end, setFocusOn])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!holding) return
     let last = performance.now(), id = 0
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
+      setWaiting(!!sound.current && !sound.current.on)
       advance(pos.current + dt * MM_PER_S, dt)
       id = requestAnimationFrame(tick)
     }
@@ -96,7 +112,8 @@ export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onS
 
   const reset = () => { setHolding(false); setDepth(0); pos.current = 0; setStopped(false) }
   const enter = (v: number) => { reset(); setAt(Math.max(0, Math.min(1, v))) }
-  const press = () => { if (stopped || !path) return; wake(); advance(pos.current + TAP_MM, 0.15); setHolding(true) }
+  const press = () => { if (stopped || !path) return; wake(); advance(pos.current + TAP_MM, 0.15); if (pos.current < end) setHolding(true) }
+  const tapped = () => { if (sound.current && !sound.current.on) { wake(true); setWaiting(false) } }
 
   useEffect(() => {
     const ro = new ResizeObserver(es => { for (const e of es) if (e.contentRect.width >= 1) setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) }) })
@@ -127,16 +144,21 @@ export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onS
     const x0 = 12, w = (d.bbox[2] - d.bbox[0]) * built.scales[0]!.pxPerUm * 1000
     if (x > x0 - 10 && x < x0 + w + 10) enter((x - x0) / w)
   }
-  const verdict = d && path && stopped ? judge(d, path, depth) : null
+  const verdict = path && stopped ? judge(path, depth) : null
 
   return (
-    <main className="stage stage-probe">
+    <main className="stage stage-probe" onClickCapture={tapped}>
       <div className="text-head">
         <div>
           <h2 className="pane-title">Find the striatum by ear</h2>
-          <div className="t">Surgeons who place an electrode deep in the brain listen to its signal to know where they are. Here the tissue is blank. Lower the needle: each cell it passes makes a sound. When the two notes take over, you are in the striatum.</div>
+          <div className="t">In deep brain stimulation surgery, many teams listen to an electrode to help find their target, which is usually not the striatum. Here each cell type has a made-up sound; none is a recording. Lower the needle, and stop when you hear many D1 and D2 notes.</div>
+          {d && <div className="t">{d.title}</div>}
         </div>
         <PaneBadge ids={datasets} onClick={onCredits} />
+      </div>
+      <div className="probe-sounds">
+        <span className="k">Turn your sound on, and hear each one first</span>
+        {VOICES.map(v => <button key={v.voice} className="btn" data-tip={`Play the sound of ${/^O/.test(v.name) ? 'an' : 'a'} ${v.name.replace(/^O/, 'o')}`} onClick={() => { wake(true); void sound.current?.ready().then(() => sound.current?.play(v.voice, 0.02)) }}><Glyph v={v.voice} /> {v.name}</button>)}
       </div>
       <div className="probe-canvas" ref={wrap} style={{ minHeight: need || undefined }}>
         <canvas ref={canvas} role="img" aria-label={stopped ? 'The section with the needle’s track, and its track log.' : 'The outline of a mouse brain section with its tissue hidden, and a needle.'}
@@ -147,29 +169,29 @@ export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onS
       </div>
       <p className="visually-hidden" role="status">{verdict?.text ?? ''}</p>
       <div className="probe-bar">
-        <div className="probe-row">
-          <label className="k" htmlFor="probe-x">Way in</label>
+        {none ? <div className="probe-row" role="status">
+          <span>No striatum is marked in this section.</span>
+          <button className="btn primary" onClick={onGoodSection}>Go to a section that has</button>
+        </div> : <div className="probe-row">
+          <label className="k" htmlFor="probe-x">Entry point</label>
           <input id="probe-x" type="range" min={0} max={100} value={Math.round(at * 100)} disabled={!d} data-tip="Where the needle enters, from the side of the brain to its middle. Moving it takes the needle out"
             aria-valuetext={`${Math.round(at * 100)} % of the way across${path ? '' : ', no tissue here'}`} onChange={e => enter(Number(e.target.value) / 100)} />
           {stopped
-            ? <button className="btn primary" data-tip="Take the needle out and hide the tissue again" onClick={reset}>Try again</button>
+            ? <button className="btn primary" data-tip="Take the needle out and hide the tissue again" ref={again} onClick={() => { reset(); setFocusOn('hold') }}>Try again</button>
             : <>
-              <button className="btn primary probe-hold" disabled={!path} aria-pressed={holding} data-tip="Hold to lower the needle; let go to stop. A tap lowers it 0.1 mm"
+              <button className="btn primary probe-hold" ref={hold} disabled={!path} aria-pressed={holding} data-tip="Hold to lower the needle; let go to stop. A tap lowers it 0.1 mm"
                 onPointerDown={e => { if (e.button === 0) press() }} onContextMenu={e => e.preventDefault()}
                 onKeyDown={e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) press() }}
                 onKeyUp={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setHolding(false) } }}
                 onBlur={() => setHolding(false)}
-                onClick={e => { if (e.detail === 0) { wake(); advance(pos.current + TAP_MM, 0.15) } }}>Hold to lower</button>
-              <button className="btn" disabled={!depth} data-tip={depth ? 'Stop here and show the tissue' : 'Lower the needle first'} onClick={() => { setHolding(false); setStopped(true) }}>I’m in the striatum</button>
+                onClick={e => { if (e.detail === 0) { wake(true); advance(pos.current + TAP_MM, 0.15) } }}>Hold to lower</button>
+              <button className="btn" disabled={!depth} data-tip={depth ? 'Stop here and show the tissue' : 'Lower the needle first'} onClick={stop}>Stop: this is the striatum</button>
             </>}
           <span className="count">{depth.toFixed(1)} mm deep</span>
-        </div>
-        <div className="probe-row">
-          <span className="k">Hear each sound</span>
-          {VOICES.map(v => <button key={v.voice} className="btn" data-tip={`Play the sound of ${/^[AEIO]/.test(v.name) ? 'an' : 'a'} ${v.name.replace(/^O/, 'o')}`} onClick={() => { wake(); sound.current?.play(v.voice, 0.02) }}><Glyph v={v.voice} /> {v.name}</button>)}
-          <label className="probe-check" data-tip="Draw a mark in the log for every cell passed, to do this without sound"><input type="checkbox" checked={marks} onChange={e => setMarks(e.target.checked)} />Show marks</label>
-        </div>
-        {mute && <p className="t" role="status">This browser plays no sound here. Turn on Show marks to do it by eye.</p>}
+          <label className="probe-check" data-tip="Draw a mark in the log for every cell passed, so you can do this by eye"><input type="checkbox" checked={marks} onChange={e => setMarks(e.target.checked)} />Show marks (no sound needed)</label>
+        </div>}
+        {waiting && !stopped && !marks && <p className="t" role="status">No sound yet: tap one of the four sounds once, then hold again.</p>}
+        {mute && <p className="t" role="status">This browser plays no sound here. Turn on Show marks to find the striatum by eye.</p>}
       </div>
     </main>
   )

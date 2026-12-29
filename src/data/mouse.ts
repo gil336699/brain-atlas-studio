@@ -191,10 +191,12 @@ export async function loadMouseSection(index: DataIndex, label: string, net: Net
   const striatal = new Set([structIdx.get('CP'), structIdx.get('ACB')])
   const inStriatum = new Uint8Array(n)
   for (let i = 0; i < n; i++) if (striatal.has(sid[i])) { composition[group[i]!]!++; inStriatum[i] = 1 }
+  const ot = structIdx.get('OT'), inTubercle = new Uint8Array(n)
+  if (ot) for (let i = 0; i < n; i++) if (sid[i] === ot) inTubercle[i] = 1
 
   return {
     species: 'mouse', label, title: mouseTitle(order, m.sections.length, e), n,
-    x: xs, y: ys, group, conf, subclassIndex, subclasses, bbox, lines, tags, midline, composition, striatal: inStriatum,
+    x: xs, y: ys, group, conf, subclassIndex, subclasses, bbox, lines, tags, midline, composition, striatal: inStriatum, tubercle: inTubercle,
     datasets: SECTION_DATASETS.mouse, bytes: net.stats.bytes, fromCache: net.stats.bytes === 0 && net.stats.cached > 0, ms: Math.round(performance.now() - t0),
   }
 }

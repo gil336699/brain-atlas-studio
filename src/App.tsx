@@ -20,7 +20,7 @@ import { StageLearning, StageSchedule } from './components/StageText'
 import { loadNeuron, NEURON_PAIR, type Neuron } from './data/neurons'
 import { loadDisease, type DiseaseSummary } from './data/disease'
 import { loadCrossSpecies, type CrossSpecies } from './data/crossSpecies'
-import { createNet } from './data/net'
+import { APP_FILES, createNet, reach } from './data/net'
 import { buildAlzheimers, buildParkinsons } from './viewsDisease/build'
 import { buildFourSpecies, buildMatching } from './viewsSpecies/build'
 import { buildGeneLens } from './viewsGene/build'
@@ -138,7 +138,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    fetch('./data-index.json').then(r => { if (!r.ok) throw new Error(`The data index could not be read (${r.status}).`); return r.json() })
+    reach('./data-index.json', undefined, APP_FILES).then(r => { if (!r.ok) throw new Error(`The data index could not be read (${r.status}).`); return r.json() })
       .then(raw => {
         const ix = checkIndex(raw)
         setIndex(ix)
@@ -171,6 +171,8 @@ export default function App() {
     const onHash = () => {
       const id = fromHash()
       setDialogNow(null)
+      // Forward onto a closed dialog's step: it is an ordinary one now, so a later Back never lands on nothing.
+      if (history.state?.dialog) history.replaceState(null, '', location.href)
       setDrawing(id)
       if (needs3d(id)) setWant3d(true)
       if (needsNeurons(id)) setWantNeurons(true)
@@ -503,7 +505,7 @@ export default function App() {
             : drawing === 'V-20' ? <StageBuilt key="V-20" title="The cortex from embryo to adult" subtitle="The cell classes of the developing mouse cortex, one bar per mouse in age order: whole brain early, then cerebrum, then visual cortex" datasets={d.datasets} onCredits={() => setDialog('credits')} load={timeLoad} loadingWhat="the counts" onRetry={() => { setTimeErr(null); setTimeTry(t => t + 1) }} build={buildV20} tall={0.9} />
             : drawing === 'V-14' ? <StageSchedule human={human} mouse={mouse} load={sectionsLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onRetry={retrySections} />
             : drawing === 'X-01' ? (Probe
-              ? <Probe section={mouse} load={mouseLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onSheet={setProbeSheet}
+              ? <Probe section={mouse} load={mouseLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onSheet={setProbeSheet} onGoodSection={() => chooseMouse(Math.max(0, sections.findIndex(x => x.label === index?.mouse.defaultSection)))}
                   onRetry={() => { setErrs(o => ({ ...o, mouse: null })); setRetry(r => ({ ...r, mouse: r.mouse + 1 })) }} />
               : <main className="stage"><div className={`loading${probeErr ? ' error' : ''}`} role={probeErr ? 'alert' : 'status'}>
                   {probeErr ? <><b>This part could not be loaded.</b><p style={{ margin: '6px 0' }}>The app may have been updated since you opened it.</p><button className="btn" onClick={() => location.reload()}>Reload the page</button></> : 'Loading…'}

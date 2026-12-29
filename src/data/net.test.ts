@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadNeuron } from './neurons'
 import { createNet, pool, sameEtag } from './net'
 
 const file = { path: 'metadata/x.csv', size: 100, etag: 'abc' }
@@ -48,5 +49,10 @@ describe('network reads', () => {
     await expect(createNet('https://example.org').range(file, 0, 10, () => {})).rejects.toThrow(/could not be reached/)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('stop', 'AbortError')))
     await expect(createNet('https://example.org').text('a.csv')).rejects.toMatchObject({ name: 'AbortError' })
+    // Lost part way through a body, and a different source by its own name.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 206, headers: new Headers({ etag: 'abc' }), body: new ReadableStream({ pull(c) { c.error(new TypeError('network error')) } }) }))
+    await expect(createNet('https://example.org').range(file, 0, 10, () => {})).rejects.toThrow(/could not be reached/)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Load failed')))
+    await expect(loadNeuron(1)).rejects.toThrow(/^The Allen Cell Types Database could not be reached/)
   })
 })

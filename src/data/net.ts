@@ -63,12 +63,12 @@ export interface Net {
 
 /** Read a body of exactly `expected` bytes into one buffer; stop early if it runs longer. */
 async function readAll(res: Response, onBytes: (n: number) => void, expected: number, what: string): Promise<Uint8Array> {
-  if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); onBytes(b.length); return b }
+  if (!res.body) { const b = new Uint8Array(await online(res.arrayBuffer())); onBytes(b.length); return b }
   const out = new Uint8Array(expected)
   let got = 0
   const reader = res.body.getReader()
   for (;;) {
-    const { value, done } = await reader.read()
+    const { value, done } = await online(reader.read())
     if (done) break
     if (got + value.length > expected) { void reader.cancel(); throw new Error(`${what} sent more than the ${expected} bytes asked for.`) }
     out.set(value, got)
@@ -77,13 +77,19 @@ async function readAll(res: Response, onBytes: (n: number) => void, expected: nu
   }
   return got === expected ? out : out.subarray(0, got)
 }
-/** A request that never got an answer: say so in words, not in the browser's ("Failed to fetch", "Load failed"). */
-export async function reach(url: string, init?: RequestInit): Promise<Response> {
-  try { return await fetch(url, init) } catch (err) {
-    if (init?.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
-    throw new Error('The Allen Brain Cell Atlas could not be reached. Check your internet connection, then try again.', { cause: err })
+export const ATLAS = 'The Allen Brain Cell Atlas', CELL_TYPES = 'The Allen Cell Types Database', APP_FILES = 'The app’s own data file'
+/**
+ * Waits for a request, or for its body. When the network fails, says so in
+ * words, not in the browser's ("Failed to fetch", "Load failed"). A cancel
+ * stays a cancel, and the app's own errors pass through.
+ */
+export async function online<T>(job: Promise<T>, who: string = ATLAS, signal?: AbortSignal | null): Promise<T> {
+  try { return await job } catch (err) {
+    if (signal?.aborted || !(err instanceof TypeError)) throw err
+    throw new Error(`${who} could not be reached. Check your internet connection, then try again.`, { cause: err })
   }
 }
+export const reach = (url: string, init?: RequestInit, who?: string): Promise<Response> => online(fetch(url, init), who, init?.signal)
 /** ETags compare without quotes or the weak-validator prefix a proxy may add. */
 export const sameEtag = (a: string, b: string) => a.replace(/^W\//, '').replaceAll('"', '') === b.replace(/^W\//, '').replaceAll('"', '')
 
@@ -113,7 +119,7 @@ export function createNet(bucket: string, signal?: AbortSignal): Net {
       if (hit) { stats.cached += hit.byteLength; return new TextDecoder().decode(hit) }
       const res = await reach(`${bucket}/${path}`, { signal })
       if (!res.ok) throw new Error(`The Allen Brain Cell Atlas answered ${res.status} for ${path}.`)
-      const buf = await res.arrayBuffer()
+      const buf = await online(res.arrayBuffer(), ATLAS, signal)
       stats.bytes += buf.byteLength
       void cachePut(key, buf)
       return new TextDecoder().decode(buf)

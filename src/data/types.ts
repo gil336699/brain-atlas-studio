@@ -36,6 +36,8 @@ export interface SectionData {
   composition: number[]
   /** 1 for each cell in the striatum (mouse: caudoputamen and accumbens; human: the published striatum outline). */
   striatal?: Uint8Array
+  /** Mouse: 1 for each cell in the olfactory tubercle. */
+  tubercle?: Uint8Array
   datasets: DatasetId[]
   bytes: number
   fromCache: boolean

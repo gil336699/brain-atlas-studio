@@ -2,6 +2,7 @@
 // per donor (Alzheimer's, SEA-AD caudate), built by scripts/build-disease.mjs
 // from tables too large to read in a browser. They hold counts, no cells.
 import type { FileRef } from './dataIndex'
+import { APP_FILES, reach } from './net'
 
 export interface PdSample {
   id: string
@@ -54,7 +55,7 @@ export function checkDisease(raw: unknown): DiseaseSummary {
 }
 
 export async function loadDisease(signal?: AbortSignal): Promise<DiseaseSummary> {
-  const r = await fetch('./disease-summary.json', { signal })
+  const r = await reach('./disease-summary.json', { signal }, APP_FILES)
   if (!r.ok) throw new Error(`The disease summary could not be read (${r.status}).`)
   return checkDisease(await r.json())
 }

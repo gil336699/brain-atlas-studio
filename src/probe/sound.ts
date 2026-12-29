@@ -10,9 +10,17 @@ export class ProbeSound {
   private out: AudioNode | null = null
   private noise: AudioBuffer | null = null
 
-  /** Browsers start sound only from a press, so call this from one. False when the browser has no sound. */
-  start(): boolean {
+  /** True once the browser lets sound out. */
+  get on(): boolean { return this.ctx?.state === 'running' }
+
+  /**
+   * Browsers start sound only from a press. On a touch screen a long hold does
+   * not count, only a tap (checked in Safari on iOS 26.5), so a tap also swaps a
+   * clock that never got going for a new one. False when the browser has no sound.
+   */
+  start(tap = false): boolean {
     try {
+      if (tap && this.ctx && !this.on) this.stop()
       if (!this.ctx) {
         const ctx = new AudioContext(), limit = ctx.createDynamicsCompressor(), gain = ctx.createGain()
         gain.gain.value = 0.6
@@ -28,10 +36,14 @@ export class ProbeSound {
     } catch { return false }
   }
 
+  /** Resolves once the sound runs, or right away when it cannot. */
+  async ready(): Promise<void> { try { await this.ctx?.resume() } catch { /* stays silent */ } }
+
   /** Plays one cell, `after` seconds from now. */
   play(voice: Voice, after = 0): void {
     const { ctx, out } = this
-    if (!ctx || !out) return
+    // A clock that is not running would save every sound up and play them all at once.
+    if (!ctx || !out || ctx.state !== 'running') return
     const t = ctx.currentTime + Math.max(0, after), g = ctx.createGain()
     g.connect(out)
     if (voice === 'd1' || voice === 'd2') {
