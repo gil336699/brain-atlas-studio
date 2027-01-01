@@ -28,10 +28,11 @@ export function loopArea(p: Line): number {
 }
 
 /** The area and middle of everything inside the loops, counted on a fine grid, so a line that crosses itself counts too. */
-function measure(loops: Line[], bbox: readonly number[]): { area: number; cx: number; cy: number } {
-  const inside = loops.filter(l => l.length >= 6).map(l => polygonMask(l, CELL / 2))
-  let n = 0, sx = 0, sy = 0
-  for (let y = bbox[1]! - 1 + CELL / 2; y < bbox[3]! + 1; y += CELL) for (let x = bbox[0]! - 1 + CELL / 2; x < bbox[2]! + 1; x += CELL) {
+export function measure(loops: Line[]): { area: number; cx: number; cy: number } {
+  const all = loops.filter(l => l.length >= 6), inside = all.map(l => polygonMask(l, CELL / 2))
+  let n = 0, sx = 0, sy = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const l of all) for (let k = 0; k < l.length; k += 2) { x0 = Math.min(x0, l[k]!); x1 = Math.max(x1, l[k]!); y0 = Math.min(y0, l[k + 1]!); y1 = Math.max(y1, l[k + 1]!) }
+  for (let y = y0 + CELL / 2; y < y1; y += CELL) for (let x = x0 + CELL / 2; x < x1; x += CELL) {
     let k = 0
     for (const f of inside) if (f(x, y)) k++
     if (k % 2) { n++; sx += x; sy += y }
@@ -55,7 +56,7 @@ export function striatumRegion(d: SectionData): Region | null {
     .filter(t => t.closed && Math.abs(loopArea(t.pts)) >= 0.02).map(t => t.pts)
     .sort((a, b) => Math.abs(loopArea(b)) - Math.abs(loopArea(a)))
   if (!loops.length) return null
-  const m = measure(loops, d.bbox)
+  const m = measure(loops)
   return m.area >= MIN_AREA ? { loops, ...m } : null
 }
 
@@ -81,7 +82,7 @@ export function trimEnds(p: Line): Line {
 
 export const lineLength = (p: Line) => { let s = 0; for (let k = 2; k < p.length; k += 2) s += Math.hypot(p[k]! - p[k - 2]!, p[k + 1]! - p[k - 1]!); return s }
 /** A line that holds some tissue, so it can be closed and answered. */
-export const canClose = (p: Line) => p.length >= 6 && Math.abs(loopArea(p)) > 0.02
+export const canClose = (p: Line) => p.length >= 6 && (Math.abs(loopArea(p)) > 0.02 || (p.length >= 8 && measure([p]).area > 0.02))
 
 /** The same loop, starting beside where the person started and running the way they drew, so the atlas answers in step. */
 export function inStep(loop: Line, yours: Line): Line {
@@ -116,16 +117,22 @@ export interface Answer {
   /** From the atlas's middle to the line's, mm: right and down. */
   dx: number
   dy: number
-  /** 1 for a cell inside the line. */
-  inside: Uint8Array
+  /** The regions to number on the drawing, as indices into the section's tags: the striatum's parts, the tubercle, and what else the line takes in. */
+  pins: number[]
   /** The heading, then sentences, all counted from the cells and the two lines. */
   head: string
   text: string[]
 }
 
 const pct = (v: number) => (v > 0 && v < 0.005 ? 'under 1 %' : v < 1 && v > 0.995 ? 'over 99 %' : `${Math.round(v * 100)} %`)
-const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+/** A region's name inside a sentence: "the corpus callosum", "field CA1", "the dorsal part of the anterior cingulate area". */
+export function inWords(name: string): string {
+  const t = name.charAt(0).toLowerCase() + name.slice(1), part = /^(.+), (.+ part)$/.exec(t), cut = part ? null : /^([^,]+), (.+)$/.exec(t)
+  if (part) return `the ${part[2]} of the ${part[1]}`
+  return `${/^field /.test(t) ? '' : 'the '}${cut ? `${cut[1]} (${cut[2]})` : t}`
+}
 const list = (v: string[]) => (v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} and ${v[v.length - 1]}`)
+const isStr = (t: string) => /^(Caudoputamen|Nucleus accumbens)/.test(t), isTub = (t: string) => /^Olfactory tubercle/.test(t)
 
 /** What the line holds, and where it lies beside the atlas's. */
 export function compare(d: SectionData, r: Region, yours: Line): Answer {
@@ -139,23 +146,31 @@ export function compare(d: SectionData, r: Region, yours: Line): Answer {
     held++
     if (s) caught++
   }
-  const m = measure([yours], d.bbox), dx = m.cx - r.cx, dy = m.cy - r.cy
-  const head = `Your line holds ${pct(striatal ? caught / striatal : 0)} of the striatum’s cells.`
+  const m = measure([yours]), dx = m.cx - r.cx, dy = m.cy - r.cy
+  const head = `Your line takes in ${pct(striatal ? caught / striatal : 0)} of the striatum’s cells.`
   const text: string[] = []
   text.push(held ? `Of the ${held.toLocaleString('en-US')} cells inside it, ${pct(caught / held)} belong to the striatum.` : 'No cells lie inside it.')
   // Left and right become toward the midline and away from it, where the section has a midline.
   const mid = d.midline === null ? null : Math.sign(d.midline - r.cx), way: string[] = []
-  if (Math.abs(dx) >= 0.1) way.push(`${Math.abs(dx).toFixed(1)} mm too far ${mid === null ? (dx > 0 ? 'right' : 'left') : Math.sign(dx) === mid ? 'toward the midline' : 'from the midline'}`)
-  if (Math.abs(dy) >= 0.1) way.push(`${Math.abs(dy).toFixed(1)} mm too ${dy > 0 ? 'low' : 'high'}`)
-  text.push(way.length ? `Its middle is ${way.join(' and ')}.` : 'Its middle is within 0.1 mm of the atlas’s.')
-  const size = m.area / r.area
-  text.push(size > 0.9 && size < 1.1 ? 'It is about as large as the atlas’s.' : `It is ${size < 0.1 ? 'under 0.1' : size.toFixed(1)} times as large as the atlas’s (${m.area.toFixed(1)} against ${r.area.toFixed(1)} mm²).`)
-  // Named regions, by the point deepest inside each: a line that runs over it takes in that region's middle.
-  const isStr = (t: string) => /^(Caudoputamen|Nucleus accumbens)/.test(t), isTub = (t: string) => /^Olfactory tubercle/.test(t)
-  const left = caught ? d.tags.filter(t => isStr(t.text) && !hit(t.x, t.y)).map(t => low(t.text)) : []
-  const extra = d.tags.filter(t => !isStr(t.text) && !isTub(t.text) && hit(t.x, t.y)).map(t => low(t.text))
-  if (left.length) text.push(`It leaves out the middle of the ${list(left)}, a part of the striatum.`)
-  if (extra.length) text.push(`It also takes in the middle of the ${list(extra)}.`)
-  if (d.tags.some(t => isTub(t.text) && hit(t.x, t.y))) text.push('It also takes in the olfactory tubercle. Its cells look the same, and many anatomists count it as part of the ventral striatum.')
-  return { striatal, caught, held, area: m.area, dx, dy, inside, head, text }
+  if (Math.abs(dx) >= 0.15) way.push(`${Math.abs(dx).toFixed(1)} mm too far ${mid === null ? (dx > 0 ? 'right' : 'left') : Math.sign(dx) === mid ? 'toward the midline' : 'from the midline'}`)
+  if (Math.abs(dy) >= 0.15) way.push(`${Math.abs(dy).toFixed(1)} mm too ${dy > 0 ? 'low' : 'high'}`)
+  text.push(way.length ? `Its middle is ${way.join(' and ')}.` : 'Its middle is about where the atlas’s is.')
+  const size = m.area / r.area, mm2 = (v: number) => v.toFixed(r.area < 1 ? 2 : 1)
+  text.push(size > 0.9 && size < 1.1 ? 'It is about as large as the atlas’s.' : `It is ${size < 0.1 ? 'under 0.1' : size.toFixed(1)} times as large as the atlas’s (${mm2(m.area)} against ${mm2(r.area)} mm²).`)
+  // Labelled regions, by the share of each one's cells inside the line.
+  const all = d.tags.map(() => 0), within = d.tags.map(() => 0)
+  if (d.tagOf) for (let i = 0; i < d.n; i++) { const k = d.tagOf[i]!; if (k) { all[k - 1]!++; if (inside[i]) within[k - 1]!++ } }
+  const share = d.tags.map((_, k) => (all[k] ? within[k]! / all[k]! : 0)), how = (v: number) => (v > 0.95 ? '' : v > 0.5 ? 'most of ' : 'part of ')
+  const pins = d.tags.map((_, k) => k).filter(k => all[k] && (isStr(d.tags[k]!.text) || isTub(d.tags[k]!.text)))
+  const left = caught ? pins.filter(k => isStr(d.tags[k]!.text) && share[k]! < 0.5) : []
+  if (left.length) text.push(`It leaves out ${list(left.map(k => `${how(1 - share[k]!)}${inWords(d.tags[k]!.text)}`))}, ${left.length > 1 ? 'parts' : 'a part'} of the striatum.`)
+  const extra = d.tags.map((_, k) => k).filter(k => !isStr(d.tags[k]!.text) && !isTub(d.tags[k]!.text) && share[k]! >= 0.25).sort((a, b) => share[b]! - share[a]!)
+  if (extra.length) {
+    const more = extra.length - 3
+    text.push(`It also takes in ${list([...extra.slice(0, 3).map(k => `${how(share[k]!)}${inWords(d.tags[k]!.text)}`), ...(more > 0 ? [`${more} other ${more > 1 ? 'regions' : 'region'}`] : [])])}.`)
+  }
+  const tub = d.tags.findIndex(t => isTub(t.text))
+  if (tub >= 0 && share[tub]! >= 0.1) text.push(`It also takes in ${how(share[tub]!)}the olfactory tubercle, which has D1 and D2 spiny neurons too. Many anatomists count it as part of the ventral striatum.`)
+  if (r.loops.some((l, k) => k > 0 && polygonMask(r.loops[0]!, CELL / 2)(l[0]!, l[1]!))) text.push('The small red loop inside is not striatum, so the atlas leaves it out.')
+  return { striatal, caught, held, area: m.area, dx, dy, pins: [...pins, ...extra.slice(0, 3)], head, text }
 }

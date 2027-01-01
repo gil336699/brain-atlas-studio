@@ -56,10 +56,10 @@ Without sound, turn on **Show marks**. Drag across the section, or use the slide
 Open **X-02**, the last entry in the drawing picker. Every other drawing here is drawn for you. In this one you draw first.
 
 1. **Draw round the striatum from memory,** in one line, on a blank mouse section. A finger, a pen or the mouse all work. Or tap corner by corner and come back to the ring. By keyboard, the arrow keys move the pencil (Shift for small steps), Space sets a corner, Enter closes the line and Backspace takes one corner back.
-2. **The atlas draws its own line** in red, from where you started and the way you went. Then the cells appear, with what your line holds: its share of the striatum's cells, how far off its middle and size are, and which regions it leaves out or takes in.
+2. **The atlas draws its own line** in red, from where you started and the way you went. Then the cells appear, with what your line takes in: its share of the striatum's cells, how far off its middle and size are, and which regions it leaves out or adds.
 3. **Draw again** to try once more. Your last line stays, dashed, to compare with. Export saves both lines over the cells as an A3 sheet.
 
-Here the striatum means the caudoputamen and nucleus accumbens. The atlas's line is traced from this one section's cells, so it is approximate: a line that differs a little is not wrong. Nothing you draw leaves your browser, and a new section or a reload clears it. Escape or Back leaves.
+Here the striatum means the caudoputamen and nucleus accumbens; the Allen atlas's own striatum group is wider. The atlas's line is traced from this one section's cells, after they were matched to the atlas, so it is approximate: a line that differs a little is not wrong. Nothing you draw leaves your browser, and a new section or a reload clears it. Escape or Back leaves.
 
 ### Working with Illustrator
 

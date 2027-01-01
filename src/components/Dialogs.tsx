@@ -90,7 +90,7 @@ export function ExportDialog({ drawing, sections, focus, meshes, view3d, mouse, 
   const make3 = useMemo(() => (): Sheet3D | null => {
     const measure = canvasMeasure(document.createElement('canvas').getContext('2d')!)
     if (is3D(drawing)) return meshes ? sheet3DLayout(drawing, meshes, view3d, measure, { section: mouse, sectionAp }) : null
-    return spec ? sheetFromBuild(drawing, spec.build, spec.scaleKind, spec.method) : null
+    return spec ? sheetFromBuild(drawing, spec.build, spec.scaleKind, spec.method, undefined, spec.subtitle) : null
   }, [drawing, meshes, view3d, mouse, spec, sectionAp])
   useEffect(() => {
     const t = setTimeout(() => { setLayout3(make3()); setPreparing(false) }, 30)

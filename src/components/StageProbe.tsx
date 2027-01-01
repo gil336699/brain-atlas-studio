@@ -134,7 +134,7 @@ export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onG
 
   // The sheet draws the same track, once there is one.
   useEffect(() => {
-    onSheet(d && path && stopped ? { build: (W, H, sc) => buildTrack(d, path, { depth, stopped: true, marks: true }, W, H, { scale: sc }), scaleKind: 'mag', method: METHOD_PROBE } : null)
+    onSheet(d && path && stopped ? { build: (W, H, sc) => buildTrack(d, path, { depth, stopped: true, marks: true }, W, H, { scale: sc }), scaleKind: 'mag', method: METHOD_PROBE, subtitle: `${d.title}, seen from behind` } : null)
     return () => onSheet(null)
   }, [d, path, stopped, depth, onSheet])
 

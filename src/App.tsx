@@ -339,13 +339,13 @@ export default function App() {
 
   // An experiment's code loads the first time it opens; Escape goes back to the drawing before it.
   const [labs, setLabs] = useState<Partial<Record<ExperimentId, ComponentType<ExperimentProps>>>>({})
-  const [labErr, setLabErr] = useState(false)
+  const [labErr, setLabErr] = useState<ExperimentId | null>(null)
   const [labSheet, setLabSheet] = useState<ExportSpec | null>(null)
   const before = useRef<DrawingId>('V-01')
   useEffect(() => {
     if (!isExperiment(drawing)) { before.current = drawing; return }
     let on = true
-    loadExperiment[drawing]().then(C => { if (on) setLabs(o => (o[drawing] ? o : { ...o, [drawing]: C })) }).catch(() => { if (on) setLabErr(true) })
+    loadExperiment[drawing]().then(C => { if (on) setLabs(o => (o[drawing] ? o : { ...o, [drawing]: C })) }).catch(() => { if (on) setLabErr(drawing) })
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog && !(e.target as HTMLElement).closest('[role=listbox]')) pick(before.current) }
     window.addEventListener('keydown', key)
     return () => { on = false; window.removeEventListener('keydown', key) }
@@ -513,8 +513,8 @@ export default function App() {
             : isExperiment(drawing) ? (Lab
               ? <Lab key={drawing} section={mouse} load={mouseLoad} datasets={d.datasets} onCredits={() => setDialog('credits')} onSheet={setLabSheet} onGoodSection={() => chooseMouse(Math.max(0, sections.findIndex(x => x.label === index?.mouse.defaultSection)))}
                   onRetry={() => { setErrs(o => ({ ...o, mouse: null })); setRetry(r => ({ ...r, mouse: r.mouse + 1 })) }} />
-              : <main className="stage"><div className={`loading${labErr ? ' error' : ''}`} role={labErr ? 'alert' : 'status'}>
-                  {labErr ? <><b>This part could not be loaded.</b><p style={{ margin: '6px 0' }}>The app may have been updated since you opened it.</p><button className="btn" onClick={() => location.reload()}>Reload the page</button></> : 'Loading…'}
+              : <main className="stage"><div className={`loading${labErr === drawing ? ' error' : ''}`} role={labErr === drawing ? 'alert' : 'status'}>
+                  {labErr === drawing ? <><b>This part could not be loaded.</b><p style={{ margin: '6px 0' }}>The app may have been updated since you opened it.</p><button className="btn" onClick={() => location.reload()}>Reload the page</button></> : 'Loading…'}
                 </div></main>)
             : drawing === 'V-17' ? <StageLearning onOpen={pick} available={id => !!drawingById(id)} />
             : null}

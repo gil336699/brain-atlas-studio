@@ -19,7 +19,7 @@ export type WorkerResponse =
 /** Buffers that move to the page instead of being copied. */
 export function transferablesOf(d: SectionData): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>()
-  for (const a of [d.x, d.y, d.group, d.conf, d.subclassIndex, ...(d.striatal ? [d.striatal] : []), ...(d.tubercle ? [d.tubercle] : [])]) out.add(a.buffer as ArrayBuffer)
+  for (const a of [d.x, d.y, d.group, d.conf, d.subclassIndex, ...(d.striatal ? [d.striatal] : []), ...(d.tubercle ? [d.tubercle] : []), ...(d.tagOf ? [d.tagOf] : [])]) out.add(a.buffer as ArrayBuffer)
   for (const l of d.lines) out.add(l.pts.buffer as ArrayBuffer)
   for (const v of d.genes?.values ?? []) out.add(v.buffer as ArrayBuffer)
   return [...out]

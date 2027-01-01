@@ -2,7 +2,7 @@
 
 ## 1.2.0 2027-01-01
 
-**A new experiment: X-02, draw it before you see it.** At the end of the drawing picker. Draw round the striatum from memory on a blank section, and the atlas draws its own line in answer, from where you started. Then the cells show what your line holds. Draw again to compare, and export both lines as an A3 sheet. The 21 drawings are as before.
+**A new experiment: X-02, draw it before you see it.** At the end of the drawing picker. Draw round the striatum from memory on a blank section, and the atlas draws its own line in answer, from where you started. Then the tissue appears, with how much of the striatum your line takes in. Draw again to compare, and export both lines as an A3 sheet. The 21 drawings are as before.
 
 Fixed:
 - The welcome and Help opened scrolled to their last line. They now open at the Quick start, and every dialog's buttons stay in sight.
@@ -10,6 +10,7 @@ Fixed:
 - On phones, the taxonomy schedule (V-14) cut off the shares, and on small ones the counts too. Both are now on the sheet.
 - After you moved a slider or turned a 3D drawing, the keys E, C, ?, 1 to 3, [ and ] did nothing. They work again.
 - In V-05 and V-07, the orientation mark's "Front" and "Midline" printed over each other in a level view, and "Up: toward you" was cut off from above on some windows, on screen and on the sheet.
+- The sheet of X-01 did not say which section it shows. It does now.
 - After a tap on a phone, a keyboard hint stayed on the screen. Hints now come only with a mouse over a control or with the Tab key.
 
 ## 1.1.0 2026-12-29

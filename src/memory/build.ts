@@ -3,12 +3,12 @@
 // your line holds beside them.
 import { GROUP_INDEX } from '../data/groups'
 import type { SectionData } from '../data/types'
-import { emptyBuilt, noteLines } from '../draw/chart'
+import { emptyBuilt, noteLines, wrap } from '../draw/chart'
 import { ACCENT, CONTEXT, INK, SUB } from '../draw/tokens'
 import type { Built3D } from '../views3d/build'
 import { inStep, partOf, type Answer, type Line, type Region } from './line'
 
-export const METHOD_MEMORY = 'Your line was drawn by hand before the tissue was shown. The atlas’s line is traced from the cells’ atlas regions on a 25 µm grid, so it is approximate. Striatum here means the caudoputamen and nucleus accumbens.'
+export const METHOD_MEMORY = 'Your line was drawn by hand with the tissue hidden. The atlas’s line is traced on a 25 µm grid from the atlas region of each cell. Shares count every cell; the drawing may thin them.'
 /** Cells drawn at most, thinned by one even stride. */
 const MAX_DOTS = 9000
 const MAX_TEXT = 62
@@ -51,6 +51,8 @@ export function buildMemory(d: SectionData, r: Region | null, m: Memory, W: numb
   }
   if (d.midline !== null) b.strokes.push({ pts: [[X(d.midline), oy - 6, X(d.midline), bottom + 6]], pen: 1, color: INK, dash: [9, 3, 1.5, 3], layer: 'midline' })
   if (done) {
+    // What the line takes in, tinted under the cells.
+    b.shapes!.push({ pts: poly(m.yours, false), fill: '#ECECF0', layer: 'inside-your-line' })
     const stride = Math.max(1, Math.ceil(d.n / MAX_DOTS))
     for (let i = 0; i < d.n; i += stride) {
       if (!Number.isFinite(d.x[i]) || !Number.isFinite(d.y[i])) continue
@@ -60,7 +62,7 @@ export function buildMemory(d: SectionData, r: Region | null, m: Memory, W: numb
       else b.dots!.push({ x, y, r: 0.7, color: CONTEXT.neu, layer: 'other-cells' })
     }
   }
-  if (done && m.before) b.strokes.push({ pts: [poly(m.before.line, true)], pen: 3, color: '#5E5E63', dash: [7, 5], layer: 'your-line-before', over: true })
+  if (done && m.before) b.strokes.push({ pts: [poly(m.before.line, true)], pen: 3, color: '#5E5E63', dash: [7, 5], layer: 'your-previous-line', over: true })
   if (r && m.shown !== null) r.loops.forEach((l, i) => {
     if (i && !done) return
     b.strokes.push({ pts: [poly(partOf(inStep(l, m.yours), m.shown!), false)], pen: 4, color: ACCENT, layer: 'atlas-line', over: true })
@@ -78,14 +80,23 @@ export function buildMemory(d: SectionData, r: Region | null, m: Memory, W: numb
   const key = (text: string, color: string, dash?: number[]) => { b.strokes.push({ pts: [[tx, y, tx + 22, y]], pen: dash ? 3 : 4, color, dash, layer: 'key' }); b.texts.push({ text, x: tx + 30, y, size: 12 }); y += 18 }
   key('Your line', INK)
   key('The atlas’s line', ACCENT)
-  if (m.before) key('Your line before', '#5E5E63', [7, 5])
+  if (m.before) key('Your previous line', '#5E5E63', [7, 5])
   b.dots!.push({ x: tx + 5, y, r: 2.4, color: ACCENT, layer: 'key' }, { x: tx + 16, y, r: 2.6, color: ACCENT, ring: true, layer: 'key' })
-  b.texts.push({ text: 'D1 and D2 spiny neurons', x: tx + 30, y, size: 12 })
+  b.texts.push({ text: 'Canonical D1 and D2 spiny neurons', x: tx + 30, y, size: 12 })
+  a.pins.forEach((k, i) => {
+    const t = d.tags[k]!
+    y += 19
+    b.keynotes.push({ n: i + 1, x: X(t.x), y: Y(t.y), ax: NaN, ay: NaN, filled: false, name: t.text }, { n: i + 1, x: tx + 10, y, ax: NaN, ay: NaN, filled: false, name: t.text })
+    const lines = wrap(t.text, chars - 5)
+    lines.forEach((l, q) => b.texts.push({ text: l, x: tx + 30, y: y + q * 14, size: 12 }))
+    y += (lines.length - 1) * 14 + 2
+  })
   y = noteLines(b, a.head, tx, y + 30, Math.floor(chars * 0.84), 14, INK, 19)
-  for (const t of a.text) y = noteLines(b, t, tx, y + 4, chars, 12, INK, 16)
-  const earlier = m.before ? [`Your line before held ${m.before.head.replace(/^Your line holds /, '')}`] : []
+  y = noteLines(b, a.text[0]!, tx, y, Math.floor(chars * 0.84), 14, INK, 19)
+  for (const t of a.text.slice(1)) y = noteLines(b, t, tx, y + 4, chars, 12, INK, 16)
+  const earlier = m.before ? [`Your previous line took in ${m.before.head.replace(/^Your line takes in /, '')}`] : []
   for (const t of earlier) y = noteLines(b, t, tx, y + 4, chars, 12, SUB, 16)
-  const NOTE = 'Striatum here means the caudoputamen and nucleus accumbens. The atlas’s line is traced from this section’s cells, so it is approximate.'
+  const NOTE = 'Striatum here means the caudoputamen and nucleus accumbens; the Allen atlas’s own striatum group is wider. The atlas’s line is traced from this section’s cells after they were matched to the atlas, so it is approximate.'
   noteLines(b, NOTE, tx, y + 10, chars, 11, SUB, 15)
   b.alt = [`${d.title}, seen from behind.`, a.head, ...a.text, ...earlier, NOTE]
   return b

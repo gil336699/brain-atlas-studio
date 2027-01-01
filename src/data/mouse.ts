@@ -163,7 +163,7 @@ export async function loadMouseSection(index: DataIndex, label: string, net: Net
     add(sid[i]!, i)
     if (divOfStruct[sid[i]!]) add(-divOfStruct[sid[i]!]!, i)
   }
-  const tags: SectionTag[] = []
+  const tags: SectionTag[] = [], tagOf = new Uint8Array(n)
   for (const acr of TAG_ORDER) {
     if (tags.length >= 8) break
     const isDiv = DIVISION_TAGS.has(acr)
@@ -183,7 +183,9 @@ export async function loadMouseSection(index: DataIndex, label: string, net: Net
       mask[k] = 1
     }
     const best = deepestCell(mask, L.w, L.h)
-    if (best >= 0) tags.push({ text: regionName(nameOf.get(acr) ?? acr), x: L.x0 + ((best % L.w) + 0.5) * L.cell, y: L.y0 + (Math.floor(best / L.w) + 0.5) * L.cell })
+    if (best < 0) continue
+    tags.push({ text: regionName(nameOf.get(acr) ?? acr), x: L.x0 + ((best % L.w) + 0.5) * L.cell, y: L.y0 + (Math.floor(best / L.w) + 0.5) * L.cell })
+    for (let i = 0; i < n; i++) if (!tagOf[i] && sid[i] && side(i) === sIdx && (isDiv ? -divOfStruct[sid[i]!]! === key : sid[i] === key)) tagOf[i] = tags.length
   }
 
   // Cell mix inside the striatum (caudoputamen and nucleus accumbens).
@@ -196,7 +198,7 @@ export async function loadMouseSection(index: DataIndex, label: string, net: Net
 
   return {
     species: 'mouse', label, title: mouseTitle(order, m.sections.length, e), n,
-    x: xs, y: ys, group, conf, subclassIndex, subclasses, bbox, lines, tags, midline, composition, striatal: inStriatum, tubercle: inTubercle,
+    x: xs, y: ys, group, conf, subclassIndex, subclasses, bbox, lines, tags, midline, composition, striatal: inStriatum, tubercle: inTubercle, tagOf,
     datasets: SECTION_DATASETS.mouse, bytes: net.stats.bytes, fromCache: net.stats.bytes === 0 && net.stats.cached > 0, ms: Math.round(performance.now() - t0),
   }
 }

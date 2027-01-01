@@ -73,10 +73,28 @@ export function StageMemory({ section: d, load, datasets, onCredits, onRetry, on
   }, [drawing])
 
   const again = useRef<HTMLButtonElement>(null)
-  useEffect(() => { if (done) again.current?.focus({ preventScroll: true }) }, [done])
+  const bottom = useRef(0)
+  useLayoutEffect(() => { bottom.current = need }, [need])
+  useEffect(() => {
+    if (!done) return
+    // The pad is gone, so the focus moves on, but never out of a dialog opened meanwhile.
+    if (document.activeElement && document.activeElement !== document.body) return
+    again.current?.focus({ preventScroll: true })
+    // On a small screen the answer is under the drawing: bring it up, as far as the drawing stays in sight.
+    const top = wrap.current!.getBoundingClientRect().top, over = top + bottom.current + 64 - window.innerHeight
+    if (over > 0 && top > 8) window.scrollBy({ top: Math.min(over, top - 8), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [done])
+  // Draw again puts a keyboard user back on the blank section, once it is there.
+  const [back, setBack] = useState(0)
+  useEffect(() => { if (back) pad.current?.focus({ preventScroll: true }) }, [back])
+
+  // The stroke being drawn. It belongs to the pad it began on: a new section, or a closed line, ends it.
+  const stroke = useRef<{ id: number; line: Line; from: number; x: number; y: number; moved: boolean } | null>(null)
+  const open = !!d && !!region && m.shown === null
+  useLayoutEffect(() => { stroke.current = null }, [d, open])
 
   const close = (line: Line) => {
-    if (!d || !region || !canClose(line)) return
+    if (!d || !region || stroke.current || !canClose(line)) return
     const yours = trimEnds(line), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden
     setPen(null)
     setM(o => ({ ...o, yours, answer: compare(d, region, yours), shown: still ? 1 : 0 }))
@@ -84,14 +102,16 @@ export function StageMemory({ section: d, load, datasets, onCredits, onRetry, on
   const redraw = () => {
     setM(o => ({ ...EMPTY, before: o.answer ? { line: o.yours, head: o.answer.head } : o.before }))
     setMarks([])
-    pad.current?.focus({ preventScroll: true })
+    setBack(n => n + 1)
   }
-  const takeBack = () => { const k = marks[marks.length - 1]; if (k === undefined) return; setM(o => ({ ...o, yours: o.yours.slice(0, k) })); setMarks(marks.slice(0, -1)) }
+  const takeBack = () => { if (stroke.current) return; const k = marks[marks.length - 1]; if (k === undefined) return; setM(o => ({ ...o, yours: o.yours.slice(0, k) })); setMarks(marks.slice(0, -1)) }
 
   // Drawing by hand: a stroke, several strokes, or corners tapped one by one.
-  const stroke = useRef<{ id: number; line: Line; from: number; x: number; y: number; moved: boolean } | null>(null)
-  const open = !!d && !!region && m.shown === null
-  const mm = (e: { clientX: number; clientY: number }): [number, number] => { const r = canvas.current!.getBoundingClientRect(); return [d!.bbox[0] + (e.clientX - r.left - frame!.ox) / frame!.s, d!.bbox[1] + (e.clientY - r.top - frame!.oy) / frame!.s] }
+  // A hand that runs off the pad draws along its edge.
+  const mm = (e: { clientX: number; clientY: number }): [number, number] => {
+    const r = canvas.current!.getBoundingClientRect(), [x0, y0, x1, y1] = d!.bbox, edge = 10 / frame!.s
+    return [Math.max(x0 - edge, Math.min(x1 + edge, x0 + (e.clientX - r.left - frame!.ox) / frame!.s)), Math.max(y0 - edge, Math.min(y1 + edge, y0 + (e.clientY - r.top - frame!.oy) / frame!.s))]
+  }
   const down = (e: React.PointerEvent) => {
     if (!open || e.button !== 0 || stroke.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -117,15 +137,15 @@ export function StageMemory({ section: d, load, datasets, onCredits, onRetry, on
     if (!s || e.pointerId !== s.id) return
     stroke.current = null
     const p = s.line, n = p.length, gap = Math.hypot(p[n - 2]! - p[0]!, p[n - 1]! - p[1]!) * frame!.s
-    const round = canClose(p) && gap <= Math.max(NEAR_PX, s.moved ? lineLength(p) * frame!.s * 0.12 : 0)
-    // A tap on the start closes the line; it is not a corner of its own.
-    if (round) { close(s.moved ? p : p.slice(0, -2)); return }
+    // A tap on the start closes the line; it is not a corner of its own. One sweep round may end a little further off.
+    const whole = s.moved ? p : p.slice(0, -2)
+    if (canClose(whole) && gap <= (s.moved && !s.from ? Math.max(NEAR_PX, Math.min(40, lineLength(p) * frame!.s * 0.06)) : NEAR_PX)) { close(whole); return }
     setMarks(k => [...k, s.from])
   }
   const cancel = () => { const s = stroke.current; stroke.current = null; if (s) setM(o => ({ ...o, yours: s.line.slice(0, s.from) })) }
 
   const key = (e: React.KeyboardEvent) => {
-    if (!open || !d || e.metaKey || e.ctrlKey || e.altKey) return
+    if (!open || !d || stroke.current || e.metaKey || e.ctrlKey || e.altKey) return
     const step = e.shiftKey ? 0.05 : 0.2, [x0, y0, x1, y1] = d.bbox, p = pen ?? { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
     const go = (dx: number, dy: number) => setPen({ x: Math.max(x0, Math.min(x1, p.x + dx)), y: Math.max(y0, Math.min(y1, p.y + dy)) })
     if (e.key === 'ArrowLeft') go(-step, 0)
@@ -141,7 +161,7 @@ export function StageMemory({ section: d, load, datasets, onCredits, onRetry, on
 
   // The sheet draws the same answer, once there is one.
   useEffect(() => {
-    onSheet(d && region && done ? { build: (W, H, sc) => buildMemory(d, region, m, W, H, { scale: sc }), scaleKind: 'mag', method: METHOD_MEMORY } : null)
+    onSheet(d && region && done ? { build: (W, H, sc) => buildMemory(d, region, m, W, H, { scale: sc }), scaleKind: 'mag', method: METHOD_MEMORY, subtitle: `${d.title}, seen from behind` } : null)
     return () => onSheet(null)
   }, [d, region, m, done, onSheet])
 
@@ -153,7 +173,7 @@ export function StageMemory({ section: d, load, datasets, onCredits, onRetry, on
       <div className="text-head">
         <div>
           <h2 className="pane-title">Draw it before you see it</h2>
-          <div className="t">Where is the striatum in this section? Draw round it from memory, in one line. A guess is fine. Then the atlas draws its own line, and the cells show what yours holds.</div>
+          <div className="t">Where is the striatum in this section? Draw round it from memory. A guess is fine. Then the atlas draws its own line, and the tissue appears. Never seen a striatum? V-01 shows it.</div>
           {d && <div className="t">{d.title}, seen from behind</div>}
         </div>
         <PaneBadge ids={datasets} onClick={onCredits} />

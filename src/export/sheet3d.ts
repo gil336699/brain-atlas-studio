@@ -40,13 +40,13 @@ export function sheetArea() {
 }
 
 /** How the current drawing is built for the sheet: its builder (given a scale when it has one), scale kind and method line. */
-export interface ExportSpec { build: (W: number, H: number, scale?: number) => Built3D; scaleKind: Sheet3D['scaleKind']; method: string }
+export interface ExportSpec { build: (W: number, H: number, scale?: number) => Built3D; scaleKind: Sheet3D['scaleKind']; method: string; subtitle?: string }
 
 /**
  * Lay out any built drawing on the sheet. With scaleKind 'mag' it is built
  * once fitted, then again at the largest standard magnification under that.
  */
-export function sheetFromBuild(id: DrawingId, build: (W: number, H: number, scale?: number) => Built3D, scaleKind: Sheet3D['scaleKind'], method: string, date = new Date()): Sheet3D {
+export function sheetFromBuild(id: DrawingId, build: (W: number, H: number, scale?: number) => Built3D, scaleKind: Sheet3D['scaleKind'], method: string, date = new Date(), subtitle?: string): Sheet3D {
   const { area, W, H } = sheetArea()
   let built = build(W, H), mag = 0
   if (scaleKind === 'mag' && built.scales[0]) {
@@ -58,7 +58,7 @@ export function sheetFromBuild(id: DrawingId, build: (W: number, H: number, scal
   // magnification to state: the sheet says it is not to scale.
   const kind: Sheet3D['scaleKind'] = scaleKind === 'mag' && !mag ? 'diagram' : scaleKind
   const pad = (v: number) => String(v).padStart(2, '0')
-  return { id, built, mag, area, inset: null, scaleKind: kind, method, date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` }
+  return { id, built, mag, area, inset: null, scaleKind: kind, method, subtitle, date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` }
 }
 
 function build(id: Drawing3D, m: Record<string, Mesh>, W: number, H: number, o: Options3D): Built3D {
