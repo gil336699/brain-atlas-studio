@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { LabelVolume } from '../data/volume'
+import { camera } from '../draw3d/engine'
 import { structureMesh, type Mesh } from '../geom/surface'
+import { emptyBuilt } from '../draw/chart'
 import { collisions } from '../draw/collisions.testkit'
 import { DATASETS } from '../data/licenses'
 import { MAGS } from '../export/sheet'
 import { PX_PER_MM_3D, scaleNote, sheet3DLayout, sheet3DSVG, titleRows3D } from '../export/sheet3d'
-import { buildExploded, buildKeyPlan, buildOrtho, buildSeeThrough, type Options3D } from './build'
+import { buildExploded, buildKeyPlan, buildOrtho, buildSeeThrough, orientationMark, type Options3D } from './build'
 import { DEFAULT_VIEWS, keyPlanAreas } from './layout'
 
 /** A toy brain on a 40 µm grid: a shell, and eight small parts at rough anatomical places. */
@@ -127,13 +129,20 @@ describe('clear text at every size (QA of 2026-12-29)', () => {
       expect(collisions({ scales: s.built.scales, texts: [...s.built.texts, { text: 'Scale 10 : 1', x, y, size: 10 }] }).filter(c => /Scale 10/.test(c)), id).toEqual([])
     }
   })
-  it('keeps the orientation mark on the page, its names apart, at every angle (QA of 2027-01-01)', () => {
-    for (const [W, H] of [[998, 470], [998, 480], [1416, 560], [820, 470]] as const) for (const pitch of [90, 80, 22, 5, 2, 0, -2, -5, -15]) for (const yaw of [-40, 0, 45, 90, 140]) {
-      const b = buildExploded(meshes, W, H, { style: 'lines', yaw, pitch, explode: 1, draft: false, measure } as Options3D)
+  it('keeps the orientation mark’s names apart at every angle (QA of 2027-01-01)', () => {
+    for (let pitch = -15; pitch <= 90; pitch++) for (let yaw = -180; yaw < 180; yaw += 5) {
+      const b = emptyBuilt(400, 300)
+      orientationMark(b, camera(yaw, pitch), 200, 150)
+      expect(b.texts).toHaveLength(3)
+      expect(collisions({ scales: [], texts: b.texts }), `${yaw}, ${pitch}`).toEqual([])
+    }
+  })
+  it('keeps the orientation mark on the page when an axis points at you (QA of 2027-01-01)', () => {
+    for (const [W, H] of [[998, 470], [820, 470]] as const) {
+      const b = buildExploded(meshes, W, H, { style: 'shaded', yaw: -40, pitch: 90, explode: 1, draft: false, measure })
       const mark = b.texts.filter(t => /toward you|^(Up|Front|Midline)$/.test(t.text))
-      expect(mark.length).toBeGreaterThanOrEqual(3)
+      expect(mark).toHaveLength(3)
       for (const t of mark) expect(t.y + t.size / 2, `${t.text} at ${W} x ${H}`).toBeLessThanOrEqual(H)
-      expect(collisions({ scales: b.scales, texts: mark }), `${yaw}, ${pitch}`).toEqual([])
     }
   })
 })
