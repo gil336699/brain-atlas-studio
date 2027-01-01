@@ -9,7 +9,7 @@ Fixed:
 - On phones, Credits cut off every dataset's credit and citation. They now stand under the dataset's name.
 - On phones, the taxonomy schedule (V-14) cut off the shares, and on small ones the counts too. Both are now on the sheet.
 - After you moved a slider or turned a 3D drawing, the keys E, C, ?, 1 to 3, [ and ] did nothing. They work again.
-- In V-05 and V-07, the orientation mark's "Front" and "Midline" printed over each other in a level view, and "Up: toward you" was cut off from above on some windows, on screen and on the sheet.
+- In V-05 and V-07, the orientation mark's "Front" and "Midline" printed over each other in a level view, on the exported sheet too. "Up: toward you" was cut off from above in some window sizes.
 - The sheet of X-01 did not say which section it shows. It does now.
 - After a tap on a phone, a keyboard hint stayed on the screen. Hints now come only with a mouse over a control or with the Tab key.
 
