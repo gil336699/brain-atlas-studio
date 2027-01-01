@@ -29,19 +29,23 @@ export function paintBuilt(ctx: CanvasRenderingContext2D, b: Built3D): void {
     ctx.closePath(); ctx.fillStyle = sh.fill; ctx.fill()
     if (sh.stroke) { ctx.lineWidth = LW[sh.pen ?? 1]!; ctx.strokeStyle = sh.stroke; ctx.setLineDash(sh.dash ?? []); ctx.stroke(); ctx.setLineDash([]) }
   }
-  ctx.save()
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-  for (const s of b.strokes) {
-    ctx.lineWidth = LW[s.pen]!; ctx.strokeStyle = s.color; ctx.setLineDash(s.dash ?? [])
-    ctx.beginPath()
-    for (const pl of s.pts) { ctx.moveTo(pl[0]!, pl[1]!); for (let k = 2; k < pl.length; k += 2) ctx.lineTo(pl[k]!, pl[k + 1]!) }
-    ctx.stroke()
+  const strokes = (list: Built3D['strokes']) => {
+    ctx.save()
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    for (const s of list) {
+      ctx.lineWidth = LW[s.pen]!; ctx.strokeStyle = s.color; ctx.setLineDash(s.dash ?? [])
+      ctx.beginPath()
+      for (const pl of s.pts) { ctx.moveTo(pl[0]!, pl[1]!); for (let k = 2; k < pl.length; k += 2) ctx.lineTo(pl[k]!, pl[k + 1]!) }
+      ctx.stroke()
+    }
+    ctx.restore()
   }
-  ctx.restore()
+  strokes(b.strokes.filter(s => !s.over))
   for (const d of b.dots ?? []) {
     ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2)
     if (d.ring) { ctx.lineWidth = Math.max(0.5, d.r * 0.35); ctx.strokeStyle = d.color; ctx.stroke() } else { ctx.fillStyle = d.color; ctx.fill() }
   }
+  strokes(b.strokes.filter(s => s.over))
   // Labels with leaders.
   ctx.lineWidth = LW[1]
   for (const l of b.labels) {
@@ -104,17 +108,20 @@ export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: num
     shapes.set(sh.layer, l)
   }
   for (const [id, paths] of shapes) out.push(`<g id="${uid(esc(id), `${esc(id)}-fills`)}">${paths.join('')}</g>`)
-  const layers = new Map<string, string[]>()
-  for (const s of b.strokes) {
-    if (!s.pts.length) continue
-    const d = s.pts.map(pl => { let p = `M${X(pl[0]!)} ${Y(pl[1]!)}`; for (let i = 2; i < pl.length; i += 2) p += `L${X(pl[i]!)} ${Y(pl[i + 1]!)}`; return p }).join('')
-    const dash = s.dash ? ` stroke-dasharray="${s.dash.map(v => f2(v * k)).join(' ')}"` : ''
-    const path = `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${ISO_MM[s.pen]}"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
-    const l = layers.get(s.layer) ?? []
-    l.push(path)
-    layers.set(s.layer, l)
+  const lines = (list: Built3D['strokes']) => {
+    const layers = new Map<string, string[]>()
+    for (const s of list) {
+      if (!s.pts.length) continue
+      const d = s.pts.map(pl => { let p = `M${X(pl[0]!)} ${Y(pl[1]!)}`; for (let i = 2; i < pl.length; i += 2) p += `L${X(pl[i]!)} ${Y(pl[i + 1]!)}`; return p }).join('')
+      const dash = s.dash ? ` stroke-dasharray="${s.dash.map(v => f2(v * k)).join(' ')}"` : ''
+      const path = `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${ISO_MM[s.pen]}"${dash} stroke-linecap="round" stroke-linejoin="round"/>`
+      const l = layers.get(s.layer) ?? []
+      l.push(path)
+      layers.set(s.layer, l)
+    }
+    for (const [id, paths] of layers) out.push(`<g id="${uid(esc(id), `${esc(id)}-lines`)}">${paths.join('')}</g>`)
   }
-  for (const [id, paths] of layers) out.push(`<g id="${uid(esc(id), `${esc(id)}-lines`)}">${paths.join('')}</g>`)
+  lines(b.strokes.filter(s => !s.over))
   const dots = new Map<string, string[]>()
   for (const d of b.dots ?? []) {
     const l = dots.get(d.layer) ?? []
@@ -122,6 +129,7 @@ export function builtSVG(b: Built3D, k: number, ox: number, oy: number, mag: num
     dots.set(d.layer, l)
   }
   for (const [id, cs] of dots) out.push(`<g id="${uid(esc(id), `${esc(id)}-dots`)}">${cs.join('')}</g>`)
+  lines(b.strokes.filter(s => s.over))
   const font = 'font-family="Helvetica, Arial, sans-serif"'
   const t: string[] = []
   for (const l of b.labels) {

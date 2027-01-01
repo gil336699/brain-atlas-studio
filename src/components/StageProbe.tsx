@@ -31,7 +31,8 @@ function Glyph({ v }: { v: Voice }) {
   )
 }
 
-interface Props {
+/** What the app hands an experiment. */
+export interface ExperimentProps {
   section: SectionData | null
   load: PaneLoad
   datasets: DatasetId[]
@@ -39,11 +40,11 @@ interface Props {
   onRetry: () => void
   /** Goes to the section the app opens with, which has a large striatum. */
   onGoodSection: () => void
-  /** What the export sheet draws: the track once the needle has stopped, else nothing. */
+  /** What the export sheet draws once there is a result, else nothing. */
   onSheet: (s: ExportSpec | null) => void
 }
 
-export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onGoodSection, onSheet }: Props) {
+export function StageProbe({ section: d, load, datasets, onCredits, onRetry, onGoodSection, onSheet }: ExperimentProps) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ w: 900, h: 420 })
   // Each section starts where a path runs longest through its striatum, so the first try can be won.

@@ -104,7 +104,7 @@ describe('experiments stay apart from the set', () => {
   it('opens by its address, and leaves the set’s order alone', () => {
     expect(drawingById('X-01')?.group).toBe('Experiments')
     expect(DRAWINGS.some(x => EXPERIMENTS.includes(x))).toBe(false)
-    expect(ALL_DRAWINGS).toHaveLength(DRAWINGS.length + 1)
+    expect(ALL_DRAWINGS).toHaveLength(DRAWINGS.length + EXPERIMENTS.length)
     expect(stepDrawing('V-17', 1)).toBe('V-01')
     expect(stepDrawing('X-01', 1)).toBe('V-01')
     expect(stepDrawing('X-01', -1)).toBe('V-17')

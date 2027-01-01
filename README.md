@@ -1,6 +1,6 @@
 # Brain Atlas Studio
 
-Brain Atlas Studio is a browser app that documents the brain the way an architect documents a building: as a set of drawings. Its sections show human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels. Its 3D drawings show the mouse basal ganglia as an exploded axonometric, a plan with elevations, a see-through view and a key plan, built in your browser from the Allen mouse brain atlas and drawn as technical line drawings with pastel local colour. Its 21 drawings run from the whole brain to single neurons, compare human, macaque, marmoset and mouse at one scale, and follow the striatum through Parkinson's, Alzheimer's, old age and development, with a gene lens for the dopamine receptors. An experiment hides the tissue and lets you find the striatum by ear. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas, and every drawing and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
+Brain Atlas Studio is a browser app that documents the brain the way an architect documents a building: as a set of drawings. Its sections show human and mouse brain cells side by side, drawn like a plate in an atlas: every cell a dot of stipple, the canonical D1 and D2 spiny neurons of the striatum marked in red, and region lines and labels. Its 3D drawings show the mouse basal ganglia as an exploded axonometric, a plan with elevations, a see-through view and a key plan, built in your browser from the Allen mouse brain atlas and drawn as technical line drawings with pastel local colour. Its 21 drawings run from the whole brain to single neurons, compare human, macaque, marmoset and mouse at one scale, and follow the striatum through Parkinson's, Alzheimer's, old age and development, with a gene lens for the dopamine receptors. Two experiments hide the tissue: find the striatum by ear, or draw it from memory and let the atlas answer. It is made for medical illustrators first, and for students and scientists. The data comes live from the Allen Brain Cell Atlas, and every drawing and every export names each dataset with its license and credit. Export an A3 drawing sheet as a real-size SVG for Illustrator, with one named layer per element, or as a 150 dpi PNG.
 
 **Use it online:** https://gil336699.github.io/brain-atlas-studio/
 
@@ -43,13 +43,23 @@ The browser's Back closes an open dialog. Every control describes itself, with i
 
 ### Experiment: find the striatum by ear
 
-Open **X-01**, the last entry in the drawing picker, under Experiments. The **[** and **]** keys leave it out. In deep brain stimulation surgery, many teams listen to an electrode to help find their target; this borrows the idea, with made-up sounds.
+Open **X-01** in the drawing picker, under Experiments at the end. The **[** and **]** keys leave the experiments out. In deep brain stimulation surgery, many teams listen to an electrode to help find their target; this borrows the idea, with made-up sounds.
 
 1. **Hear the four sounds.** A low note for canonical D1 spiny neurons, a higher one for D2, a knock for any other neuron and a faint tick for any other cell. On a phone, this tap also turns the sound on.
 2. **Hold to lower the needle** (or hold Space with the button focused; one tap is 0.1 mm). Every cell within 20 µm of the path sounds as the tip passes it.
 3. **Stop when you hear many D1 and D2 notes.** The tissue appears, with a track log beside it at the same scale: each cell passed, where the path runs through the striatum, and where you stopped. Export saves it as an A3 sheet.
 
 Without sound, turn on **Show marks**. Drag across the section, or use the slider, to enter somewhere else. Escape or Back leaves. The sounds stand for cell types and are not recordings: in life the striatum is a rather quiet place for an electrode.
+
+### Experiment: draw it before you see it
+
+Open **X-02**, the last entry in the drawing picker. Every other drawing here is drawn for you. In this one you draw first.
+
+1. **Draw round the striatum from memory,** in one line, on a blank mouse section. A finger, a pen or the mouse all work. Or tap corner by corner and come back to the ring. By keyboard, the arrow keys move the pencil (Shift for small steps), Space sets a corner, Enter closes the line and Backspace takes one corner back.
+2. **The atlas draws its own line** in red, from where you started and the way you went. Then the cells appear, with what your line holds: its share of the striatum's cells, how far off its middle and size are, and which regions it leaves out or takes in.
+3. **Draw again** to try once more. Your last line stays, dashed, to compare with. Export saves both lines over the cells as an A3 sheet.
+
+Here the striatum means the caudoputamen and nucleus accumbens. The atlas's line is traced from this one section's cells, so it is approximate: a line that differs a little is not wrong. Nothing you draw leaves your browser, and a new section or a reload clears it. Escape or Back leaves.
 
 ### Working with Illustrator
 
@@ -82,6 +92,7 @@ The SVG is an A3 landscape sheet at real millimetres. Each element is a named gr
 | Gene lens | V-22 | Where DRD1 and DRD2 are switched on (about five or more transcripts) in one macaque plane through the striatum, side by side at one scale |
 | Matching cell types across species | V-15 | The 61 groups of the basal ganglia cross-species taxonomy as a schedule, with each group's share of the cells sampled in human, macaque and marmoset |
 | Learning path | V-17 | A guided route through the drawings |
+| Draw it before you see it (an experiment) | X-02 | A blank mouse section to draw the striatum on from memory; the atlas's line and the cells come in answer |
 | Find the striatum by ear (an experiment) | X-01 | One mouse section with its tissue hidden: lower a needle, listen to the cells it passes, and get a track log at the section's scale |
 
 ### Data
@@ -133,6 +144,7 @@ Each license was checked against the dataset's own page in the Allen Brain Cell 
 | Drag along the brain (V-03) | Pick the mouse section at that position |
 | License badges | Each opens the credits |
 | Hold to lower, Stop, Entry point, Show marks (X-01) | Lower the needle, stop and see the tissue, choose where to enter, and draw a mark for every cell passed |
+| Draw, Close the line, Take back, Draw again (X-02) | Draw round the striatum, join the ends and see the atlas's line, remove the last stroke or corner, and start a new line |
 
 ## Keyboard shortcuts
 
@@ -184,7 +196,7 @@ The limits of this approach, honestly: the mouse region lines are as good as the
 - V-21's human plane is about 111 MB, read once and kept in the browser; its first opening takes about 25 s.
 - V-22 counts a cell as expressing a gene with about five or more transcripts; single transcripts are mostly assigned from neighbouring cells.
 - V-15's three primates were each sampled from their own dissections, so its dots compare which types each has, not exact shares. Mouse is not in that taxonomy.
-- X-01's edges of the striatum come from the cells' atlas regions in steps of 0.1 mm, so they are approximate. The 18 sections with no atlas registration have no striatum to find.
+- X-01's edges of the striatum come from the cells' atlas regions in steps of 0.1 mm, so they are approximate. The 18 sections with no atlas registration have no striatum to find or to draw.
 - Checked in Chrome, in Safari's engine and in Safari on a simulated iPhone. Not yet checked: Firefox, a real phone or tablet, and a screen reader in person.
 
 ## Development
@@ -213,6 +225,7 @@ npm run time      # rebuild public/time-summary.json (streams about 200 MB, 1 to
 | `src/viewsTime/` | The striatum in old age and the cortex from embryo to adult, built as geometry |
 | `src/draw/` | Drawing tokens, the section drawing, the key, the stage layout and small chart helpers |
 | `src/probe/` | The experiment X-01: the needle's path, its sounds and its drawing (loaded only when opened) |
+| `src/memory/` | The experiment X-02: your line, the atlas's line and how they compare (loaded only when opened) |
 | `src/export/` | The A3 sheets as SVG and PNG, for sections and 3D drawings |
 | `src/worker/` | The data worker and its messages |
 | `src/components/` | The stage, dialogs, badges and tooltips |

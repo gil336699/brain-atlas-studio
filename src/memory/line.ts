@@ -1,0 +1,161 @@
+// X-02, draw it before you see it: the line someone drew from memory, the
+// atlas's own line around the striatum, and how the two compare. Everything is
+// in the section's own millimetres (y down). Pure, with no screen in it.
+import type { SectionData } from '../data/types'
+import { fillGaps, modeFilter, polygonMask, splat } from '../geom/grid'
+import { traceLabels } from '../geom/trace'
+
+/** A line as flat [x, y, x, y, ...] points. */
+export type Line = number[]
+const CELL = 0.025
+/** Less striatum than this is a stray patch, not something to draw, mm². */
+const MIN_AREA = 0.1
+
+export interface Region {
+  /** The atlas's line: closed loops, the largest first. */
+  loops: Line[]
+  area: number
+  /** Its middle (the mean of its area). */
+  cx: number
+  cy: number
+}
+
+/** Signed area of a closed line, mm². */
+export function loopArea(p: Line): number {
+  let a = 0
+  for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i]! * p[j + 1]! - p[j]! * p[i + 1]! }
+  return a / 2
+}
+
+/** The area and middle of everything inside the loops, counted on a fine grid, so a line that crosses itself counts too. */
+function measure(loops: Line[], bbox: readonly number[]): { area: number; cx: number; cy: number } {
+  const inside = loops.filter(l => l.length >= 6).map(l => polygonMask(l, CELL / 2))
+  let n = 0, sx = 0, sy = 0
+  for (let y = bbox[1]! - 1 + CELL / 2; y < bbox[3]! + 1; y += CELL) for (let x = bbox[0]! - 1 + CELL / 2; x < bbox[2]! + 1; x += CELL) {
+    let k = 0
+    for (const f of inside) if (f(x, y)) k++
+    if (k % 2) { n++; sx += x; sy += y }
+  }
+  return { area: n * CELL * CELL, cx: n ? sx / n : 0, cy: n ? sy / n : 0 }
+}
+
+/**
+ * The atlas's line around the striatum (caudoputamen and nucleus accumbens),
+ * traced from the cells' atlas regions as the section drawings trace theirs.
+ * Null when the section has none.
+ */
+export function striatumRegion(d: SectionData): Region | null {
+  if (!d.striatal) return null
+  const ids = new Uint8Array(d.n)
+  for (let i = 0; i < d.n; i++) ids[i] = d.striatal[i] ? 1 : 2
+  const L = splat(d.x, d.y, ids, d.bbox, CELL)
+  fillGaps(L, 3, 3)
+  modeFilter(L)
+  const loops = traceLabels(L.grid, L.w, L.h, (a, b) => (a === 1 || b === 1 ? 'striatum' : null), L.cell, L.x0, L.y0, { minLen: 6, eps: 0.9 })
+    .filter(t => t.closed && Math.abs(loopArea(t.pts)) >= 0.02).map(t => t.pts)
+    .sort((a, b) => Math.abs(loopArea(b)) - Math.abs(loopArea(a)))
+  if (!loops.length) return null
+  const m = measure(loops, d.bbox)
+  return m.area >= MIN_AREA ? { loops, ...m } : null
+}
+
+/** Where two segments cross, as the share along the first; null when they don't. */
+function crossing(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): number | null {
+  const q = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
+  if (Math.abs(q) < 1e-12) return null
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / q, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / q
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null
+}
+
+/** Hands overshoot: where the end of a line crosses its start, the two loose tails go. */
+export function trimEnds(p: Line): Line {
+  const n = p.length / 2, zone = Math.max(1, Math.floor(n * 0.2))
+  for (let i = 0; i < Math.min(zone, n - 3); i++) for (let j = n - 2; j > Math.max(i + 1, n - 2 - zone); j--) {
+    const t = crossing(p[2 * i]!, p[2 * i + 1]!, p[2 * i + 2]!, p[2 * i + 3]!, p[2 * j]!, p[2 * j + 1]!, p[2 * j + 2]!, p[2 * j + 3]!)
+    if (t === null) continue
+    const x = p[2 * i]! + t * (p[2 * i + 2]! - p[2 * i]!), y = p[2 * i + 1]! + t * (p[2 * i + 3]! - p[2 * i + 1]!)
+    return [x, y, ...p.slice(2 * i + 2, 2 * j + 2)]
+  }
+  return p
+}
+
+export const lineLength = (p: Line) => { let s = 0; for (let k = 2; k < p.length; k += 2) s += Math.hypot(p[k]! - p[k - 2]!, p[k + 1]! - p[k - 1]!); return s }
+/** A line that holds some tissue, so it can be closed and answered. */
+export const canClose = (p: Line) => p.length >= 6 && Math.abs(loopArea(p)) > 0.02
+
+/** The same loop, starting beside where the person started and running the way they drew, so the atlas answers in step. */
+export function inStep(loop: Line, yours: Line): Line {
+  const n = loop.length / 2
+  let k = 0, best = Infinity
+  for (let i = 0; i < n; i++) { const r = Math.hypot(loop[2 * i]! - yours[0]!, loop[2 * i + 1]! - yours[1]!); if (r < best) { best = r; k = i } }
+  const same = Math.sign(loopArea(loop)) === Math.sign(loopArea(yours)), out: Line = []
+  for (let i = 0; i <= n; i++) { const q = (((same ? k + i : k - i) % n) + n) % n; out.push(loop[2 * q]!, loop[2 * q + 1]!) }
+  return out
+}
+
+/** The first `share` of a line, by length. */
+export function partOf(p: Line, share: number): Line {
+  if (share >= 1) return p
+  let left = lineLength(p) * Math.max(0, share)
+  const out = [p[0]!, p[1]!]
+  for (let k = 2; k < p.length; k += 2) {
+    const dx = p[k]! - p[k - 2]!, dy = p[k + 1]! - p[k - 1]!, s = Math.hypot(dx, dy)
+    if (s >= left) { if (s) out.push(p[k - 2]! + (dx * left) / s, p[k - 1]! + (dy * left) / s); break }
+    out.push(p[k]!, p[k + 1]!)
+    left -= s
+  }
+  return out
+}
+
+export interface Answer {
+  /** Striatal cells in the section, those inside the line, and every cell inside the line. */
+  striatal: number
+  caught: number
+  held: number
+  area: number
+  /** From the atlas's middle to the line's, mm: right and down. */
+  dx: number
+  dy: number
+  /** 1 for a cell inside the line. */
+  inside: Uint8Array
+  /** The heading, then sentences, all counted from the cells and the two lines. */
+  head: string
+  text: string[]
+}
+
+const pct = (v: number) => (v > 0 && v < 0.005 ? 'under 1 %' : v < 1 && v > 0.995 ? 'over 99 %' : `${Math.round(v * 100)} %`)
+const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+const list = (v: string[]) => (v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} and ${v[v.length - 1]}`)
+
+/** What the line holds, and where it lies beside the atlas's. */
+export function compare(d: SectionData, r: Region, yours: Line): Answer {
+  const hit = polygonMask(yours, CELL / 2), inside = new Uint8Array(d.n)
+  let striatal = 0, caught = 0, held = 0
+  for (let i = 0; i < d.n; i++) {
+    const s = !!d.striatal?.[i], x = d.x[i]!, y = d.y[i]!
+    if (s) striatal++
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !hit(x, y)) continue
+    inside[i] = 1
+    held++
+    if (s) caught++
+  }
+  const m = measure([yours], d.bbox), dx = m.cx - r.cx, dy = m.cy - r.cy
+  const head = `Your line holds ${pct(striatal ? caught / striatal : 0)} of the striatum’s cells.`
+  const text: string[] = []
+  text.push(held ? `Of the ${held.toLocaleString('en-US')} cells inside it, ${pct(caught / held)} belong to the striatum.` : 'No cells lie inside it.')
+  // Left and right become toward the midline and away from it, where the section has a midline.
+  const mid = d.midline === null ? null : Math.sign(d.midline - r.cx), way: string[] = []
+  if (Math.abs(dx) >= 0.1) way.push(`${Math.abs(dx).toFixed(1)} mm too far ${mid === null ? (dx > 0 ? 'right' : 'left') : Math.sign(dx) === mid ? 'toward the midline' : 'from the midline'}`)
+  if (Math.abs(dy) >= 0.1) way.push(`${Math.abs(dy).toFixed(1)} mm too ${dy > 0 ? 'low' : 'high'}`)
+  text.push(way.length ? `Its middle is ${way.join(' and ')}.` : 'Its middle is within 0.1 mm of the atlas’s.')
+  const size = m.area / r.area
+  text.push(size > 0.9 && size < 1.1 ? 'It is about as large as the atlas’s.' : `It is ${size < 0.1 ? 'under 0.1' : size.toFixed(1)} times as large as the atlas’s (${m.area.toFixed(1)} against ${r.area.toFixed(1)} mm²).`)
+  // Named regions, by the point deepest inside each: a line that runs over it takes in that region's middle.
+  const isStr = (t: string) => /^(Caudoputamen|Nucleus accumbens)/.test(t), isTub = (t: string) => /^Olfactory tubercle/.test(t)
+  const left = caught ? d.tags.filter(t => isStr(t.text) && !hit(t.x, t.y)).map(t => low(t.text)) : []
+  const extra = d.tags.filter(t => !isStr(t.text) && !isTub(t.text) && hit(t.x, t.y)).map(t => low(t.text))
+  if (left.length) text.push(`It leaves out the middle of the ${list(left)}, a part of the striatum.`)
+  if (extra.length) text.push(`It also takes in the middle of the ${list(extra)}.`)
+  if (d.tags.some(t => isTub(t.text) && hit(t.x, t.y))) text.push('It also takes in the olfactory tubercle. Its cells look the same, and many anatomists count it as part of the ventral striatum.')
+  return { striatal, caught, held, area: m.area, dx, dy, inside, head, text }
+}

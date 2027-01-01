@@ -2,7 +2,7 @@
 // sheet list. The picker, the keyboard and the address (#V-05) all read it.
 import type { DatasetId } from '../data/licenses'
 
-export type DrawingId = 'V-01' | 'V-02' | 'V-03' | 'V-04' | 'V-05' | 'V-06' | 'V-07' | 'V-08' | 'V-09' | 'V-10' | 'V-11' | 'V-12' | 'V-13' | 'V-14' | 'V-15' | 'V-17' | 'V-18' | 'V-19' | 'V-20' | 'V-21' | 'V-22' | 'X-01'
+export type DrawingId = 'V-01' | 'V-02' | 'V-03' | 'V-04' | 'V-05' | 'V-06' | 'V-07' | 'V-08' | 'V-09' | 'V-10' | 'V-11' | 'V-12' | 'V-13' | 'V-14' | 'V-15' | 'V-17' | 'V-18' | 'V-19' | 'V-20' | 'V-21' | 'V-22' | 'X-01' | 'X-02'
 export type DrawingGroup = 'Sections' | 'Atlas in 3D' | 'Details' | 'Diagrams' | 'Disease lens' | 'Species' | 'Time' | 'Learning' | 'Experiments'
 export interface Drawing {
   id: DrawingId
@@ -46,6 +46,7 @@ export const DRAWINGS: Drawing[] = [
  */
 export const EXPERIMENTS: Drawing[] = [
   { id: 'X-01', name: 'Find the striatum by ear', group: 'Experiments', about: 'Lower a needle through hidden tissue, and listen to the cells it passes', datasets: ['zhuang-abca-1', 'zhuang-abca-1-ccf', 'wmb-taxonomy', 'allen-ccf-2020'] },
+  { id: 'X-02', name: 'Draw it before you see it', group: 'Experiments', about: 'Draw the striatum from memory on a blank section, and the atlas draws its own line in answer', datasets: ['zhuang-abca-1', 'zhuang-abca-1-ccf', 'wmb-taxonomy', 'allen-ccf-2020'] },
 ]
 export const ALL_DRAWINGS: Drawing[] = [...DRAWINGS, ...EXPERIMENTS]
 export const GROUP_ORDER: DrawingGroup[] = ['Sections', 'Atlas in 3D', 'Details', 'Diagrams', 'Disease lens', 'Species', 'Time', 'Learning', 'Experiments']

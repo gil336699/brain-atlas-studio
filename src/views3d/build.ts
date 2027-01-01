@@ -24,7 +24,7 @@ const INNER = ['TH', 'CP', 'ACB', 'GPe', 'GPi', 'STN', 'SNr', 'SNc']
 const FOCUS = ['CP', 'ACB']
 
 export type Style3D = 'shaded' | 'lines'
-export interface Stroke { pts: number[][]; pen: number; color: string; dash?: number[]; layer: string }
+export interface Stroke { pts: number[][]; pen: number; color: string; dash?: number[]; layer: string; /** Drawn over the cells instead of under them. */ over?: boolean }
 export interface Label { text: string; lines: string[]; lx: number; ly: number; ax: number; ay: number; side: 'left' | 'right'; color: string; weight: number; lineH: number }
 export interface Keynote { n: number; x: number; y: number; ax: number; ay: number; filled: boolean; name: string }
 /** A cell body or soma: a filled disc, or a ring. */
