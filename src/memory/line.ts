@@ -125,10 +125,9 @@ export interface Answer {
 }
 
 const pct = (v: number) => (v > 0 && v < 0.005 ? 'under 1 %' : v < 1 && v > 0.995 ? 'over 99 %' : `${Math.round(v * 100)} %`)
-/** A region's name inside a sentence: "the corpus callosum", "field CA1", "the dorsal part of the anterior cingulate area". */
+/** A region's name inside a sentence: "the corpus callosum", "field CA1", "the anterior cingulate area (dorsal part)". */
 export function inWords(name: string): string {
-  const t = name.charAt(0).toLowerCase() + name.slice(1), part = /^(.+), (.+ part)$/.exec(t), cut = part ? null : /^([^,]+), (.+)$/.exec(t)
-  if (part) return `the ${part[2]} of the ${part[1]}`
+  const t = name.charAt(0).toLowerCase() + name.slice(1), cut = /^([^,]+), (.+)$/.exec(t)
   return `${/^field /.test(t) ? '' : 'the '}${cut ? `${cut[1]} (${cut[2]})` : t}`
 }
 const list = (v: string[]) => (v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} and ${v[v.length - 1]}`)
@@ -171,6 +170,6 @@ export function compare(d: SectionData, r: Region, yours: Line): Answer {
   }
   const tub = d.tags.findIndex(t => isTub(t.text))
   if (tub >= 0 && share[tub]! >= 0.1) text.push(`It also takes in ${how(share[tub]!)}the olfactory tubercle, which has D1 and D2 spiny neurons too. Many anatomists count it as part of the ventral striatum.`)
-  if (r.loops.some((l, k) => k > 0 && polygonMask(r.loops[0]!, CELL / 2)(l[0]!, l[1]!))) text.push('The small red loop inside is not striatum, so the atlas leaves it out.')
+  if (r.loops.some((l, k) => k > 0 && polygonMask(r.loops[0]!, CELL / 2)(l[0]!, l[1]!))) text.push('The small red loop inside the atlas’s line is not striatum.')
   return { striatal, caught, held, area: m.area, dx, dy, pins: [...pins, ...extra.slice(0, 3)], head, text }
 }

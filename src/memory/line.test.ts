@@ -93,7 +93,7 @@ describe('X-02, your line', () => {
   })
   it('says region names as words', () => {
     expect(['Corpus callosum', 'Field CA1', 'Anterior cingulate area, dorsal part', 'Primary somatosensory area, upper limb'].map(inWords))
-      .toEqual(['the corpus callosum', 'field CA1', 'the dorsal part of the anterior cingulate area', 'the primary somatosensory area (upper limb)'])
+      .toEqual(['the corpus callosum', 'field CA1', 'the anterior cingulate area (dorsal part)', 'the primary somatosensory area (upper limb)'])
   })
   it('measures a line that runs far outside the section', () => {
     expect(measure([box(-5, -5, 11, 11)]).area).toBeCloseTo(256, -1)
@@ -105,7 +105,7 @@ describe('X-02, your line', () => {
     const h = striatumRegion(hole)!
     expect(h.loops).toHaveLength(2)
     expect(h.area).toBeLessThan(r.area - 0.3)
-    expect(compare(hole, h, box(2, 2, 4, 4)).text.join(' ')).toMatch(/small red loop inside is not striatum/)
+    expect(compare(hole, h, box(2, 2, 4, 4)).text.join(' ')).toMatch(/small red loop inside the atlas’s line is not striatum/)
     expect(compare(d, r, box(2, 2, 4, 4)).text.join(' ')).not.toMatch(/loop/)
   })
   it('stays true when it misses, holds no cells, or crosses itself', () => {

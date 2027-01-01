@@ -77,9 +77,10 @@ export function StageMemory({ section: d, load, datasets, onCredits, onRetry, on
   useLayoutEffect(() => { bottom.current = need }, [need])
   useEffect(() => {
     if (!done) return
-    // The pad is gone, so the focus moves on, but never out of a dialog opened meanwhile.
-    if (document.activeElement && document.activeElement !== document.body) return
-    again.current?.focus({ preventScroll: true })
+    // A dialog opened meanwhile keeps the focus and the page where they are.
+    if (document.querySelector('[role=dialog]')) return
+    // The pad is gone, so its focus moves on; a finger leaves the focus on what was tapped before, and there it stays.
+    if (!document.activeElement || document.activeElement === document.body) again.current?.focus({ preventScroll: true })
     // On a small screen the answer is under the drawing: bring it up, as far as the drawing stays in sight.
     const top = wrap.current!.getBoundingClientRect().top, over = top + bottom.current + 64 - window.innerHeight
     if (over > 0 && top > 8) window.scrollBy({ top: Math.min(over, top - 8), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })

@@ -8,7 +8,7 @@ import { ACCENT, CONTEXT, INK, SUB } from '../draw/tokens'
 import type { Built3D } from '../views3d/build'
 import { inStep, partOf, type Answer, type Line, type Region } from './line'
 
-export const METHOD_MEMORY = 'Your line was drawn by hand with the tissue hidden. The atlas’s line is traced on a 25 µm grid from the atlas region of each cell. Shares count every cell; the drawing may thin them.'
+export const METHOD_MEMORY = 'Your line was drawn by hand with the tissue hidden. The atlas’s line is traced on a 25 µm grid from the atlas region of each cell. Shares count every cell in the dataset; the drawing may thin them.'
 /** Cells drawn at most, thinned by one even stride. */
 const MAX_DOTS = 9000
 const MAX_TEXT = 62
