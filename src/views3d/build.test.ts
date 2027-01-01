@@ -127,4 +127,13 @@ describe('clear text at every size (QA of 2026-12-29)', () => {
       expect(collisions({ scales: s.built.scales, texts: [...s.built.texts, { text: 'Scale 10 : 1', x, y, size: 10 }] }).filter(c => /Scale 10/.test(c)), id).toEqual([])
     }
   })
+  it('keeps the orientation mark on the page, its names apart, at every angle (QA of 2027-01-01)', () => {
+    for (const [W, H] of [[998, 470], [998, 480], [1416, 560], [820, 470]] as const) for (const pitch of [90, 80, 22, 5, 2, 0, -2, -5, -15]) for (const yaw of [-40, 0, 45, 90, 140]) {
+      const b = buildExploded(meshes, W, H, { style: 'lines', yaw, pitch, explode: 1, draft: false, measure } as Options3D)
+      const mark = b.texts.filter(t => /toward you|^(Up|Front|Midline)$/.test(t.text))
+      expect(mark.length).toBeGreaterThanOrEqual(3)
+      for (const t of mark) expect(t.y + t.size / 2, `${t.text} at ${W} x ${H}`).toBeLessThanOrEqual(H)
+      expect(collisions({ scales: b.scales, texts: mark }), `${yaw}, ${pitch}`).toEqual([])
+    }
+  })
 })

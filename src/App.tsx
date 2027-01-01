@@ -30,6 +30,7 @@ import { buildDetail, buildLadder, buildNeurons } from './viewsDetail/build'
 import { buildCellMix, buildCircuit, buildScheduleSheet, CIRCUIT_CREDIT } from './viewsDiagram/build'
 import type { StageProbe } from './components/StageProbe'
 import { TooltipLayer } from './components/Tooltip'
+import { keyForApp } from './lib/keys'
 import { storage } from './lib/storage'
 import { DRAWINGS, drawingById, stepDrawing, type DrawingId } from './views/drawings'
 import { DEFAULT_VIEWS, is3D, type Turnable, type View3D } from './views3d/layout'
@@ -310,11 +311,7 @@ export default function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (dialog || e.metaKey || e.ctrlKey || e.altKey) return
-      const t = e.target as HTMLElement
-      if (t.closest('[data-own-keys]')) return
-      if (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'radio')) return
-      // Arrow keys on radio buttons move between options, as radios do.
-      if (t.tagName === 'INPUT' && e.key.startsWith('Arrow')) return
+      if (!keyForApp(e.target as HTMLElement, e.key)) return
       if (e.key === '1') pick('V-01')
       else if (e.key === '2') pick('V-02')
       else if (e.key === '3') pick('V-04')

@@ -24,13 +24,13 @@ function Schedule({ d, caption }: { d: SectionData; caption: string }) {
   return (
     <table className="schedule">
       <caption><b>{caption}</b><span>{d.title}. {total.toLocaleString('en-US')} cells in the striatum{d.species === 'human' ? ', subclass score 0.50 or more' : ''}.</span></caption>
-      <thead><tr><th scope="col"><span className="visually-hidden">Mark</span></th><th scope="col">Cell type</th><th scope="col">Group</th><th scope="col" className="num">Cells</th><th scope="col" className="num">Share</th></tr></thead>
+      <thead><tr><th scope="col"><span className="visually-hidden">Mark</span></th><th scope="col">Cell type</th><th scope="col" className="grp">Group</th><th scope="col" className="num">Cells</th><th scope="col" className="num">Share</th></tr></thead>
       <tbody>
         {rows.map(r => (
-          <tr key={r.subclass}><td><Mark g={r.mark} /></td><td>{r.subclass}</td><td>{r.group}</td><td className="num">{r.count.toLocaleString('en-US')}</td><td className="num">{(r.share * 100).toFixed(1)} %</td></tr>
+          <tr key={r.subclass}><td><Mark g={r.mark} /></td><td>{r.subclass}<span className="grp-under">{r.group}</span></td><td className="grp">{r.group}</td><td className="num">{r.count.toLocaleString('en-US')}</td><td className="num">{(r.share * 100).toFixed(1)} %</td></tr>
         ))}
         {total === 0 && <tr className="rest"><td /><td colSpan={4}>No striatum in this {d.species === 'human' ? 'plane' : 'section'}.</td></tr>}
-        {rest.types > 0 && <tr className="rest"><td /><td colSpan={2}>{rest.types} more types, each under 0.3 %</td><td className="num">{rest.count.toLocaleString('en-US')}</td><td className="num">{(rest.share * 100).toFixed(1)} %</td></tr>}
+        {rest.types > 0 && <tr className="rest"><td /><td>{rest.types} more types, each under 0.3 %</td><td className="grp" /><td className="num">{rest.count.toLocaleString('en-US')}</td><td className="num">{(rest.share * 100).toFixed(1)} %</td></tr>}
       </tbody>
     </table>
   )

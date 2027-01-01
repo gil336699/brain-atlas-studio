@@ -22,7 +22,8 @@ export function Modal({ title, lede, onClose, children }: { title: string; lede?
         return n === (group.find(m => m.checked) ?? group[0])
       })
     }
-    focusables()[0]?.focus()
+    // Without scrolling to it: the help's first control is the Start button at its very end.
+    focusables()[0]?.focus({ preventScroll: true })
     // On the document, in the capture phase, so Escape and Tab still work if
     // focus has slipped out of the dialog (for example to the page body).
     const key = (e: KeyboardEvent) => {

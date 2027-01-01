@@ -105,16 +105,24 @@ function atlasVolume(m: Mesh): string { return String(Number((m.atlasMm3 ?? m.mm
 export function orientationMark(b: Built3D, cam: Camera, x: number, y: number): void {
   const o = [0, 0, 0], at = (dx: number, dy: number, dz: number) => { cam(dx, dy, dz, o); return [o[0]!, -o[1]!] as [number, number] }
   const axes: [string, [number, number]][] = [['Front', at(-1, 0, 0)], ['Up', at(0, -1, 0)], ['Midline', at(0, 0, 1)]]
+  const names: Built3D['texts'] = []
   for (const [name, [dx, dy]] of axes) {
     const L = Math.hypot(dx, dy)
-    if (L < 0.2) { b.texts.push({ text: `${name}: toward you`, x: x - 20, y: y + 40 + 14 * axes.findIndex(a => a[0] === name), size: 10.5, color: SUB }); continue }
+    if (L < 0.2) { names.push({ text: `${name}: toward you`, x: x - 20, y: y + 40 + 14 * axes.findIndex(a => a[0] === name), size: 10.5, color: SUB }); continue }
     const ux = dx / L, uy = dy / L, len = 26 * L
     const ex = x + ux * len, ey = y + uy * len
     b.strokes.push({ pts: [[x, y, ex, ey], [ex - 5 * ux + 3 * uy, ey - 5 * uy - 3 * ux, ex, ey, ex - 5 * ux - 3 * uy, ey - 5 * uy + 3 * ux]], pen: 1, color: INK, layer: 'orientation' })
     const align = ux < -0.3 ? 'right' : ux > 0.3 ? 'left' : 'center'
     const tx = Math.max(align === 'right' ? 50 : 4, Math.min(b.W - (align === 'left' ? 50 : 4), ex + ux * 12))
-    b.texts.push({ text: name, x: tx, y: ey + uy * 12, size: 10.5, color: SUB, align })
+    names.push({ text: name, x: tx, y: ey + uy * 12, size: 10.5, color: SUB, align })
   }
+  // Seen nearly level, two arrows point the same way: their names go one above the other, and all stay on the page.
+  const span = (t: Built3D['texts'][number]) => { const w = t.text.length * t.size * 0.6, x0 = t.align === 'right' ? t.x - w : t.align === 'center' ? t.x - w / 2 : t.x; return [x0, x0 + w] as const }
+  names.sort((p, q) => p.y - q.y)
+  names.forEach((t, i) => { for (const u of names.slice(0, i)) { const [a0, a1] = span(t), [b0, b1] = span(u); if (a0 < b1 && b0 < a1) t.y = Math.max(t.y, u.y + 13) } })
+  const over = Math.max(0, ...names.map(t => t.y)) - (b.H - 8)
+  if (over > 0) for (const t of names) if (t.y > y + 26) t.y -= over
+  b.texts.push(...names)
 }
 
 /** A numbered key in rows under a drawing (narrow frames). */

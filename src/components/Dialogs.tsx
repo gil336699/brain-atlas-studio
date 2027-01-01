@@ -19,16 +19,16 @@ export function CreditsDialog({ ids, bytes, counts, onClear, onClose }: { ids: D
   const [cleared, setCleared] = useState(false)
   return (
     <Modal title="Data and credits" lede="Every dataset shown, with its license and how to credit it. Exports carry the same list in their title block." onClose={onClose}>
-      <table>
-        <thead><tr><th>Dataset</th><th>License</th><th>Credit and citation</th></tr></thead>
-        <tbody>
+      <table className="credits" role="table">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Dataset</th><th role="columnheader">License</th><th role="columnheader">Credit and citation</th></tr></thead>
+        <tbody role="rowgroup">
           {ids.map(id => {
             const d = DATASETS[id]
             return (
-              <tr key={id}>
-                <td><b>{d.title}</b><br /><span style={{ color: 'var(--sub)' }}>Release {d.release}</span></td>
-                <td><LicenseBadge kind={d.license} /><br /><span style={{ color: 'var(--sub)' }}>{d.licenseNote}</span></td>
-                <td>{d.credit}.<br /><span style={{ color: 'var(--sub)' }}>{d.citation}</span><br /><a href={d.source} target="_blank" rel="noreferrer">Source page</a></td>
+              <tr key={id} role="row">
+                <td role="cell"><b>{d.title}</b><br /><span style={{ color: 'var(--sub)' }}>Release {d.release}</span></td>
+                <td role="cell"><LicenseBadge kind={d.license} /><br /><span style={{ color: 'var(--sub)' }}>{d.licenseNote}</span></td>
+                <td role="cell">{d.credit}.<br /><span style={{ color: 'var(--sub)' }}>{d.citation}</span><br /><a href={d.source} target="_blank" rel="noreferrer">Source page</a></td>
               </tr>
             )
           })}
@@ -159,7 +159,7 @@ export function HelpDialog({ drawings, onClose }: { drawings: Drawing[]; onClose
       <h2 style={{ fontSize: 15, marginTop: 16 }}>Drawings</h2>
       <table>
         <tbody>
-          {drawings.map(x => <tr key={x.id}><td><b>{x.id}</b></td><td>{x.name}<br /><span style={{ color: 'var(--sub)' }}>{x.about}</span></td></tr>)}
+          {drawings.map(x => <tr key={x.id}><td style={{ whiteSpace: 'nowrap' }}><b>{x.id}</b></td><td>{x.name}<br /><span style={{ color: 'var(--sub)' }}>{x.about}</span></td></tr>)}
         </tbody>
       </table>
       <h2 style={{ fontSize: 15, marginTop: 16 }}>Keyboard</h2>

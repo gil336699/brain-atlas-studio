@@ -182,7 +182,15 @@ button.lic::after { content: ""; position: absolute; inset: -4px -2px; }
 .dialog table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
 .dialog th, .dialog td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
 .dialog th { color: var(--sub); font-weight: 600; }
-.dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+/* Phones: each dataset's license and credit go under its name, so no credit runs off the sheet. */
+@media (max-width: 560px) {
+  .credits, .credits tbody, .credits tr, .credits td { display: block; }
+  .credits thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .credits tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .credits td { padding: 3px 0; border: 0; }
+}
+/* A dialog's buttons stay in sight at its foot, however long its text is. */
+.dialog .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; position: sticky; bottom: -20px; margin: 16px -22px -20px; padding: 12px 22px 16px; background: var(--fill); border-top: 1px solid var(--line); }
 .dialog dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: var(--step--1); margin: 0; }
 .dialog dt { color: var(--sub); }
 .dialog dd { margin: 0; }
@@ -209,6 +217,12 @@ kbd { font: 600 12px var(--font); border: 1px solid var(--line); border-bottom-w
 .schedule .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .schedule tr.rest td { color: #5E5E63; }
 .schedule td:first-child { width: 18px; padding-top: 7px; }
+/* Phones: the group goes under the cell type, so the counts and shares stay on the sheet. */
+.schedule .grp-under { display: none; }
+@media (max-width: 440px) {
+  .schedule .grp { display: none; }
+  .schedule .grp-under { display: block; color: #5E5E63; }
+}
 /* The learning path: numbered stops on a line, like a route map. */
 .path { list-style: none; margin: 0; padding: 0; max-width: 760px; }
 .path li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; position: relative; padding-bottom: 18px; }

@@ -1,6 +1,6 @@
 // A custom tooltip layer. Any element with data-tip gets a quick tooltip on
 // hover (after a short pause, then instantly while moving along a row) and on
-// keyboard focus, linked by aria-describedby. Native title tooltips are slow
+// focus reached by the keyboard, linked by aria-describedby. Native title tooltips are slow
 // or missing in some browsers, including the Code tab's pane.
 import { useEffect, useRef, useState } from 'react'
 
@@ -37,17 +37,24 @@ export function TooltipLayer() {
       const quick = performance.now() - lastHide.current < 400 || target.current !== null
       timer.current = window.setTimeout(() => show(el), quick ? 0 : 450)
     }
-    const focus = (e: Event) => { const el = find(e); if (el) { window.clearTimeout(timer.current); show(el) } }
+    // A click or a tap also moves the focus, and there the tip would only stay in the way.
+    let keys = false
+    const byKey = () => { keys = true }, byPointer = () => { keys = false; hide() }
+    const focus = (e: Event) => { const el = find(e); if (el && keys) { window.clearTimeout(timer.current); show(el) } }
     document.addEventListener('pointerover', over)
     document.addEventListener('focusin', focus)
     document.addEventListener('focusout', hide)
-    document.addEventListener('pointerdown', hide)
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') hide() })
+    document.addEventListener('pointerdown', byPointer, true)
+    document.addEventListener('keydown', byKey, true)
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
+    document.addEventListener('keydown', esc)
     return () => {
       document.removeEventListener('pointerover', over)
       document.removeEventListener('focusin', focus)
       document.removeEventListener('focusout', hide)
-      document.removeEventListener('pointerdown', hide)
+      document.removeEventListener('pointerdown', byPointer, true)
+      document.removeEventListener('keydown', byKey, true)
+      document.removeEventListener('keydown', esc)
     }
   }, [])
 
